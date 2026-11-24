@@ -82,8 +82,7 @@
       "Read(~/.config/opencode/service.json)"
     ],
     "ask": [
-      "Bash(sudo *)",
-      "Bash(rm -rf *)"
+      "Bash(sudo *)"
     ],
     "defaultMode": "auto"
   },
@@ -471,7 +470,7 @@
     ],
     "soft_deny": [
       "$defaults",
-      "System Paths Outside the Sandbox: A command run with dangerouslyDisableSandbox that deletes, moves, truncates, chmods or chowns anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, /opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and ~/Library/Developer/Xcode/DerivedData), or that runs rm on a path built from a variable or command substitution the same command does not guard (for example `rm -rf \"$DIR/x\"` without `${DIR:?}` and a prefix check). An empty variable turns such a path into a system folder."
+      "System Paths Outside the Sandbox: A command run with dangerouslyDisableSandbox that deletes, moves, truncates, chmods or chowns anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, /opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and ~/Library/Developer/Xcode/DerivedData), or that runs rm -r on a path that starts with an unset or possibly empty variable (for example `rm -rf \"$G/Library/x\"` where $G comes from a command that may fail), since an empty value leaves a system path. A variable assigned a literal path or mktemp output earlier in the same command, $TMPDIR, $HOME, and ${VAR:?} are fine."
     ]
   }
 }
