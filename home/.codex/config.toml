@@ -8,11 +8,9 @@ model_reasoning_effort = "medium"
 plan_mode_reasoning_effort = "medium"
 service_tier = "default"
 
-[sandbox_workspace_write]
-network_access = false
-
-# Workspace sandbox that also blocks reads of credential files.
+# Workspace sandbox that also blocks reads of credential files. Network stays off.
 # Real paths are listed because ~/.codex and ~/.config are symlinks into this repo.
+# [sandbox_workspace_write] does not apply once default_permissions names a profile.
 [permissions.workspace-no-secrets]
 extends = ":workspace"
 
@@ -24,6 +22,44 @@ extends = ":workspace"
 "~/.claude.json" = "none"
 "~/Projects/dotfiles/home/.codex/auth.json" = "none"
 "~/Projects/dotfiles/home/.config/opencode/service.json" = "none"
+# Caches that package managers write while building, but not their bin folders
+"~/.local/state/mise/tracked-configs" = "write"
+"~/.local/state/mise/tracked-configs.expiry-start" = "write"
+"~/.cargo/registry" = "write"
+"~/.cargo/git" = "write"
+"~/.cargo/.package-cache" = "write"
+"~/.cargo/.package-cache-mutate" = "write"
+"~/.cargo/.global-cache" = "write"
+"~/.bun/install/cache" = "write"
+"~/.npm/_cacache" = "write"
+
+# :workspace keeps .git read-only, so every git add and commit asked to leave the
+# sandbox. Open it, but keep hooks and config read-only: a command that wrote
+# either could run code later outside the sandbox.
+[permissions.workspace-no-secrets.filesystem.":workspace_roots"]
+".git" = "write"
+".git/hooks" = "read"
+".git/config" = "read"
+
+# Git's fsmonitor daemon socket is not reachable from the sandbox
+[shell_environment_policy]
+set = { GIT_CONFIG_COUNT = "1", GIT_CONFIG_KEY_0 = "core.fsmonitor", GIT_CONFIG_VALUE_0 = "false" }
+
+[auto_review]
+policy = """
+Deny any command that runs outside the sandbox and deletes, moves, truncates, chmods or chowns \
+anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, \
+/opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and \
+~/Library/Developer/Xcode/DerivedData), or that runs rm on a path built from a variable or \
+command substitution the same command does not guard (for example rm -rf "$DIR/x" without \
+${DIR:?} and a prefix check). An empty variable turns such a path into a system folder.
+"""
+
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false
 
 # The key is read from ~/.secrets on connect, so it works without the shell env.
 [mcp_servers.context7]
