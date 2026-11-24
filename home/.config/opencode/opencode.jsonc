@@ -83,31 +83,10 @@
     { "action": "read", "resource": "~/.codex/auth.json", "effect": "deny" },
     { "action": "read", "resource": "~/.config/opencode/service.json", "effect": "deny" },
 
-    { "action": "shell", "resource": "*", "effect": "ask" },
-    { "action": "shell", "resource": "cargo check *", "effect": "allow" },
-    { "action": "shell", "resource": "cargo test *", "effect": "allow" },
-    { "action": "shell", "resource": "cat *", "effect": "allow" },
-    { "action": "shell", "resource": "echo *", "effect": "allow" },
-    { "action": "shell", "resource": "fd *", "effect": "allow" },
-    { "action": "shell", "resource": "gh pr create *", "effect": "allow" },
-    { "action": "shell", "resource": "git -C *", "effect": "allow" },
-    { "action": "shell", "resource": "git branch *", "effect": "allow" },
-    { "action": "shell", "resource": "git diff*", "effect": "allow" },
-    { "action": "shell", "resource": "git log*", "effect": "allow" },
-    { "action": "shell", "resource": "git ls-remote *", "effect": "allow" },
-    { "action": "shell", "resource": "git rev-parse *", "effect": "allow" },
-    { "action": "shell", "resource": "git show*", "effect": "allow" },
-    { "action": "shell", "resource": "git status*", "effect": "allow" },
-    { "action": "shell", "resource": "git worktree *", "effect": "allow" },
-    { "action": "shell", "resource": "grep *", "effect": "allow" },
-    { "action": "shell", "resource": "head *", "effect": "allow" },
-    { "action": "shell", "resource": "ls *", "effect": "allow" },
-    { "action": "shell", "resource": "pwd", "effect": "allow" },
-    { "action": "shell", "resource": "rg *", "effect": "allow" },
-    { "action": "shell", "resource": "tail *", "effect": "allow" },
-    { "action": "shell", "resource": "type *", "effect": "allow" },
-    { "action": "shell", "resource": "wc *", "effect": "allow" },
-    { "action": "shell", "resource": "which *", "effect": "allow" },
+    // Every shell command runs inside the opencode-sandbox plugin (see sandbox.json), the
+    // same Seatbelt sandbox Claude Code uses, so none needs asking about. In enforce mode a
+    // command that cannot be sandboxed is blocked, and nothing can leave the sandbox.
+    { "action": "shell", "resource": "*", "effect": "allow" },
 
     // Exceptions to the allows above.
     { "action": "shell", "resource": "*.secrets*", "effect": "deny" },
@@ -130,6 +109,8 @@
 
   "plugins": [
     "~/Projects/dotfiles/tools/opencode/model-profiles",
+    // Pinned: it is the shell sandbox, so a new release should be a deliberate update.
+    "opencode-sandbox@0.7.0",
     "@cortexkit/opencode-magic-context",
     {
       "package": "opencode-tps-meter",
@@ -146,6 +127,9 @@
   ],
 
   "lsp": true,
+
+  // Never upload a session to a public share link.
+  "share": "disabled",
 
   "compaction": {
     "auto": false,

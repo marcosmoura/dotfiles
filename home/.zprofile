@@ -37,6 +37,10 @@ export PNPM_HOME="$HOME/Library/pnpm"
 # No usage reports from turbo (it posts to telemetry.vercel.com on every run)
 export TURBO_TELEMETRY_DISABLED=1
 
+# OpenCode's shell sandbox reads this file before any .opencode/sandbox.json in a
+# project, which a sandboxed command could otherwise write to loosen the sandbox
+export OPENCODE_SANDBOX_CONFIG_PATH="$XDG_CONFIG_HOME/opencode/sandbox.json"
+
 # Graphify: semantic extraction through the Claude Code plan, no API key
 export GRAPHIFY_BACKEND="claude-cli"
 export GRAPHIFY_CLAUDE_CLI_MODEL="haiku"
