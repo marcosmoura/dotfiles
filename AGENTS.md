@@ -106,7 +106,7 @@ after the prompt is on screen, through zsh-defer.
 | `.config/zsh/rc/`              | Options, history, secrets, aliases, prompt, plugin loader  | Sourced by .zshrc           |
 | `.config/zsh/deferred/`        | compinit and tool integrations (fzf, atuin, mise, direnv)  | After the first prompt      |
 | `.config/zsh/functions/`       | One command per file                                       | Autoloaded on first call    |
-| `.config/zsh/completions/`     | Completions for bun and stache, loaded on the first tab    | Autoloaded on first tab     |
+| `.config/zsh/completions/`     | Completions for bun, stache and deck, loaded on first tab  | Autoloaded on first tab     |
 | `.config/zsh/git/`             | Scripts behind the git aliases in `.config/git/config`     | Run by git with `zsh`       |
 | `.config/sheldon/plugins.toml` | Plugins and the files in `deferred/`, in load order        | Read by `sheldon source`    |
 

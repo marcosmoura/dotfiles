@@ -1,0 +1,7 @@
+#compdef deck
+
+# deck prints its completion code when run with COMPLETE=zsh. It is asked on
+# the first tab, so the code always matches the installed deck: it defines
+# _clap_dynamic_completer_deck and points deck at it, then that completes.
+
+eval "$(COMPLETE=zsh deck)" && _clap_dynamic_completer_deck "$@"
