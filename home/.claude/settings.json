@@ -418,7 +418,8 @@
         "~/.cargo/.package-cache",
         "~/.cargo/.package-cache-mutate",
         "~/.cargo/.global-cache",
-        "~/.bun/install/cache"
+        "~/.bun/install/cache",
+        "~/.npm/_cacache"
       ]
     },
     "network": {
