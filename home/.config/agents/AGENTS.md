@@ -21,10 +21,11 @@ Never read `~/.secrets/`, `~/.ssh/`, `~/.aws/`, `~/.gnupg/`, `.env*` files, or t
 
 ## Sandbox
 
-Run commands inside the sandbox; it already allows edits, builds, tests and package installs. Two kinds of command always fail there, so run them outside it from the start instead of failing first:
+Run commands inside the sandbox; it already allows edits, builds, tests and package installs. Three kinds of command always fail there, so run them outside it from the start instead of failing first:
 
 - Git commands that write (add, commit, checkout, stash, rebase, merge, worktree) inside a linked worktree such as `.worktrees/<name>`: git also writes the main repository's `.git/worktrees/<name>`, which the sandbox keeps read-only.
 - Anything needing the iOS simulator or Xcode (`xcodebuild`, `xcrun simctl`).
+- `git commit` in a repository with Lefthook hooks: Lefthook fails in the sandbox with "operation not permitted" before it runs any hook command.
 
 Outside the sandbox, never delete or modify system folders (`/System`, `/Library`, `/Applications`, `/usr`, `/opt/homebrew`, `~/Library`), and never `rm -rf` a path that starts with a variable that could be empty.
 
