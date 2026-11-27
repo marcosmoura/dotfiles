@@ -16,7 +16,7 @@
   "session": {
     "sidebar": "auto",
     "scrollbar": false,
-    "thinking": "show",
+    "thinking": "hide",
     "image_preview": true,
     "new_location": "inherit",
     "permissions": "prompt",
@@ -42,7 +42,7 @@
     "notifications": true,
     "sound": true
   },
-  "plugins": ["./herdr-opencode", "opencode-subagent-statusline"],
+  "plugins": ["./herdr-opencode"],
   "debug": {
     "devtools": false,
     "turn_tokens": true
