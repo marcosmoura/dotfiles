@@ -22,6 +22,12 @@ ignore = [
   { app_id = "com.wulkano.kap" },
 ]
 
+# Master layout settings, global or per display.
+master = [
+  { position = "left", ratio = 73, screen = "Built-in Display" },
+  { position = "left", ratio = 60, screen = "OLED G27P6" },
+]
+
 # Window transition animations.
 [animations]
 # Animation duration in milliseconds for large movements.
@@ -75,14 +81,6 @@ width = 5
 [borders.master]
 color = "#f9e2af"
 width = 5
-
-# Master layout settings.
-[master]
-# Position of the master window.
-position = "left"
-
-# Master window size as a percentage, 0 to 100.
-ratio = 73
 
 # Floating window defaults and presets.
 # Default position for newly floating windows.

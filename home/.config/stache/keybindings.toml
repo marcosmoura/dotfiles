@@ -7,7 +7,7 @@ enabled = true
 # ordered list of commands that run sequentially and stop at the first
 # failure.
 [bindings]
-"CapsLock+W" = "stache wallpaper set --random"
+"Command+Control+W" = "stache wallpaper set --random"
 "Command+Control+R" = "stache reload"
 "Command+Control+S" = "screencapture -i -c"
 "Command+Shift+`" = "stache tiling window --focus previous"
