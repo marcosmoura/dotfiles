@@ -29,7 +29,7 @@
   "memory": {
     "enabled": true,
     "auto_promote": true,
-    "injection_budget_tokens": 4000,
+    "injection_budget_tokens": 8000,
   },
 
   "prompt_surface": {
