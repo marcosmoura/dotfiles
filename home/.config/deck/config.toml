@@ -18,9 +18,6 @@ sidebar = true
 sidebar_width = 30
 sidebar_space_gap = 1
 
-# How deck alerts you when an agent needs you: "osc9" (desktop notification), "bell" or "none".
-notify = "osc9"
-
 # Reopen your coding agents' conversations after a restart or reboot.
 resume_agents = true
 
