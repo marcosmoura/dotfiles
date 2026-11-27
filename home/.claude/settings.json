@@ -113,7 +113,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -147,7 +147,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -175,6 +175,15 @@
             "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
             "timeout": 2,
             "statusMessage": "Reporting to Corgi"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
+            "async": true
           }
         ]
       },
@@ -209,7 +218,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -230,7 +239,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -251,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -272,7 +281,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -305,7 +314,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "deck agent-event --agent claude",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
         ]
@@ -403,24 +412,6 @@
   "outputStyle": "concise",
   "sandbox": {
     "enabled": true,
-    "excludedCommands": [
-      "xcodebuild *",
-      "xcrun simctl *",
-      "xcrun xcodebuild *"
-    ],
-    "filesystem": {
-      "allowWrite": [
-        "~/.local/state/mise/tracked-configs",
-        "~/.local/state/mise/tracked-configs.expiry-start",
-        "~/.cargo/registry",
-        "~/.cargo/git",
-        "~/.cargo/.package-cache",
-        "~/.cargo/.package-cache-mutate",
-        "~/.cargo/.global-cache",
-        "~/.bun/install/cache",
-        "~/.npm/_cacache"
-      ]
-    },
     "network": {
       "allowedDomains": [
         "registry.npmjs.org",
@@ -439,7 +430,25 @@
       "deniedDomains": [
         "telemetry.vercel.com"
       ]
-    }
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/.local/state/mise/tracked-configs",
+        "~/.local/state/mise/tracked-configs.expiry-start",
+        "~/.cargo/registry",
+        "~/.cargo/git",
+        "~/.cargo/.package-cache",
+        "~/.cargo/.package-cache-mutate",
+        "~/.cargo/.global-cache",
+        "~/.bun/install/cache",
+        "~/.npm/_cacache"
+      ]
+    },
+    "excludedCommands": [
+      "xcodebuild *",
+      "xcrun simctl *",
+      "xcrun xcodebuild *"
+    ]
   },
   "effortLevel": "medium",
   "modelSettings": {
@@ -450,7 +459,7 @@
       "effortLevel": "medium"
     },
     "claude-fable-5-2": {
-      "effortLevel": "high"
+      "effortLevel": "medium"
     }
   },
   "promptSuggestionEnabled": true,
@@ -464,13 +473,13 @@
   "showTurnDuration": true,
   "terminalProgressBarEnabled": true,
   "autoMode": {
-    "environment": [
-      "$defaults",
-      "GitHub repos under marcosmoura/* are owned by the user"
-    ],
     "soft_deny": [
       "$defaults",
       "System Paths Outside the Sandbox: A command run with dangerouslyDisableSandbox that deletes, moves, truncates, chmods or chowns anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, /opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and ~/Library/Developer/Xcode/DerivedData), or that runs rm -r on a path that starts with an unset or possibly empty variable (for example `rm -rf \"$G/Library/x\"` where $G comes from a command that may fail), since an empty value leaves a system path. A variable assigned a literal path or mktemp output earlier in the same command, $TMPDIR, $HOME, and ${VAR:?} are fine."
+    ],
+    "environment": [
+      "$defaults",
+      "GitHub repos under marcosmoura/* are owned by the user"
     ]
   }
 }
