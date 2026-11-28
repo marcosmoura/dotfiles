@@ -89,9 +89,9 @@
     { "action": "read", "resource": "~/.codex/auth.json", "effect": "deny" },
     { "action": "read", "resource": "~/.config/opencode/service.json", "effect": "deny" },
 
-    // Every shell command runs inside the opencode-sandbox plugin (see sandbox.json), the
-    // same Seatbelt sandbox Claude Code uses, so none needs asking about. In enforce mode a
-    // command that cannot be sandboxed is blocked, and nothing can leave the sandbox.
+    // Shell commands run through the opencode-sandbox plugin (see sandbox.json) while it can
+    // wrap them. In permissive mode a command runs unsandboxed if setup fails, so the
+    // exceptions below still apply, but filesystem and network isolation do not.
     { "action": "shell", "resource": "*", "effect": "allow" },
 
     // Exceptions to the allows above.

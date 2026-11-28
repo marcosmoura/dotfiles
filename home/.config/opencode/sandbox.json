@@ -1,5 +1,5 @@
 {
-  "mode": "enforce",
+  "mode": "permissive",
   "filesystem": {
     "denyRead": [
       "~/.secrets",
@@ -18,8 +18,15 @@
       "${directory}",
       "${worktree}",
       "${tmpdir}",
-      "~/.local/state/mise/tracked-configs",
-      "~/.local/state/mise/tracked-configs.expiry-start",
+      "~/.cache",
+      "~/.local/state",
+      "~/.local/share/mise",
+      "~/.local/share/opencode/log",
+      "~/Library/Caches",
+      "~/Library/Logs",
+      "~/Library/Developer/CoreSimulator",
+      "~/Library/Developer/Xcode/DerivedData",
+      "~/Library/Developer/Xcode/UserData",
       "~/.cargo/registry",
       "~/.cargo/git",
       "~/.cargo/.package-cache",
@@ -29,6 +36,16 @@
       "~/.npm/_cacache"
     ],
     "denyWrite": [
+      "~/.secrets",
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg",
+      "~/.config/gh",
+      "~/.claude.json",
+      "~/.codex",
+      "~/.config/opencode",
+      "~/.gitconfig",
+      "**/.env*",
       "~/Projects/dotfiles/home/.config/opencode",
       "~/Projects/dotfiles/home/.codex",
       "~/Projects/dotfiles/home/.claude",
