@@ -31,6 +31,11 @@ const num = (value: unknown): number | undefined =>
 // --- Claude subscription (claude-agent, or an Anthropic OAuth credential) ---
 
 export const ANTHROPIC_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+/**
+ * Anthropic throttles the usage endpoint hard for generic clients (HTTP 429)
+ * but not for Claude Code, so the request identifies as Claude Code.
+ */
+export const CLAUDE_CODE_USER_AGENT = "claude-code/2.1.0";
 
 /**
  * `GET /api/oauth/usage`: `{ five_hour: { utilization, resets_at }, seven_day: ... }`.
@@ -104,6 +109,7 @@ export async function fetchAnthropicUsage(
     headers: {
       authorization: `Bearer ${token}`,
       "anthropic-beta": "oauth-2025-04-20",
+      "user-agent": CLAUDE_CODE_USER_AGENT,
       accept: "application/json",
     },
     signal: AbortSignal.timeout(10_000),

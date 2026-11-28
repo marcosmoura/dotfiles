@@ -54,6 +54,7 @@ describe("Anthropic usage", () => {
     expect(calls[0]!.url).toBe("https://api.anthropic.com/api/oauth/usage");
     expect(headers.authorization).toBe("Bearer tok");
     expect(headers["anthropic-beta"]).toBe("oauth-2025-04-20");
+    expect(headers["user-agent"]).toBe("claude-code/2.1.0");
   });
 
   test("fails on an HTTP error", async () => {

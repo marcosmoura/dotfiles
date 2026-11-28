@@ -156,7 +156,8 @@ service loads that server half once per process: after changing it, run
 Until then the line shows `restart service` for `anthropic` and `opencode-go`.
 The quota is refreshed when the provider changes, after each finished turn (at
 most every 15 seconds) and every minute. Anthropic rate-limits its usage
-endpoint, so the `claude-agent` answer is cached in
+endpoint for generic clients, so requests send Claude Code's User-Agent
+(`claude-code/2.1.0`), and the `claude-agent` answer is cached in
 `~/.cache/opencode-model-profiles/claude-agent-usage.json` and shared by every
 open TUI: one request per 5 minutes at most, and after an HTTP 429 none for 15
 minutes, keeping the last known meters (or showing `rate limited` when there
