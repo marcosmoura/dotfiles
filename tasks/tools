@@ -16,6 +16,9 @@ info "linked ~/.local/bin/figkit"
 step "OpenCode model-profiles plugin"
 (cd "$ROOT/tools/opencode/model-profiles" && pnpm install --frozen-lockfile)
 
+step "OpenCode subagents plugin"
+(cd "$ROOT/tools/opencode/subagents" && pnpm install --frozen-lockfile)
+
 step "VS Code extension: Launch OpenCode"
 (
   cd "$ROOT/tools/vscode/opencode-launcher"

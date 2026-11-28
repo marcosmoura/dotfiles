@@ -115,6 +115,7 @@
 
   "plugins": [
     "~/Projects/dotfiles/tools/opencode/model-profiles",
+    "~/Projects/dotfiles/tools/opencode/subagents",
     // Pinned: it is the shell sandbox, so a new release should be a deliberate update.
     "opencode-sandbox@0.7.0",
     "@cortexkit/opencode-magic-context",
