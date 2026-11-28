@@ -7,7 +7,8 @@
   },
   "diffs": {
     "wrap": "word",
-    "view": "auto"
+    "view": "auto",
+    "tree": true
   },
   "terminal": {
     "title": true,
@@ -20,13 +21,15 @@
     "image_preview": true,
     "new_location": "inherit",
     "permissions": "prompt",
-    "verbosity": "medium"
+    "verbosity": "high",
+    "grouping": "auto",
+    "tps": true
   },
   "animations": true,
   "tabs": {
     "layout": "horizontal",
     "scope": "cwd",
-    "mode": "on",
+    "mode": "off",
     "indicators": "status"
   },
   "scroll": {
@@ -40,7 +43,7 @@
   "attention": {
     "volume": 0.3,
     "notifications": true,
-    "sound": true
+    "sound": false
   },
   "debug": {
     "devtools": false,
@@ -48,5 +51,6 @@
   },
   "leader": {
     "timeout": 2500
-  }
+  },
+  "highlights": true
 }
