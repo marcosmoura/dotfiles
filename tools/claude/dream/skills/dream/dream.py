@@ -15,7 +15,8 @@ markdown files in a git worktree of the memory folder. Stdlib only.
 
 HARNESS: claude | codex | gemini | cursor | opencode | custom (custom: set DREAM_AGENT_CMD).
 """
-import hashlib, json, os, re, shlex, sqlite3, subprocess, sys, time
+import hashlib, json, os, re, shlex, shutil, sqlite3, subprocess, sys, time
+from contextlib import closing
 from pathlib import Path
 
 HOME = Path.home()
@@ -23,6 +24,7 @@ SKILL = Path(__file__).resolve().parent / "SKILL.md"
 SHARED = Path(os.environ.get("DREAM_MEMORY_ROOT", HOME / ".agents" / "memory"))
 MIN_HOURS = float(os.environ.get("DREAM_MIN_HOURS", 24))
 MIN_SESSIONS = int(os.environ.get("DREAM_MIN_SESSIONS", 3))
+LOCK_HOURS = 2  # longer than any dream; a lock older than this was left by a killed run
 BRANCH, MARK, WEEK = "dream-pending", "[dream-run]", 7 * 86400
 NATIVE_MEMORY = {"claude", "gemini"}  # the others get their memory index injected at session start
 
@@ -66,11 +68,12 @@ def memory_dir(h, cwd, tp=None):
 
 
 def jsonl(path):
-    for line in open(path, errors="replace"):
-        try:
-            yield json.loads(line)
-        except ValueError:
-            pass
+    with open(path, errors="replace") as f:
+        for line in f:
+            try:
+                yield json.loads(line)
+            except ValueError:
+                pass
 
 
 def texts(content):
@@ -130,9 +133,9 @@ def opencode_db():
 
 
 def read_opencode(sid):
-    db = sqlite3.connect(f"file:{opencode_db()}?mode=ro", uri=True)
-    rows = db.execute("select m.data, p.data from part p join message m on p.message_id = m.id "
-                      "where p.session_id = ? order by p.time_created", (sid,))
+    with closing(sqlite3.connect(f"file:{opencode_db()}?mode=ro", uri=True)) as db:
+        rows = db.execute("select m.data, p.data from part p join message m on p.message_id = m.id "
+                          "where p.session_id = ? order by p.time_created", (sid,)).fetchall()
     for md, pd in rows:
         role, p = json.loads(md).get("role"), json.loads(pd)
         if p.get("type") == "text":
@@ -146,9 +149,10 @@ def sessions(h, cwd, since, tp=None):
     cwd, out = str(cwd), []
     if h == "opencode":
         if opencode_db().exists():
-            db = sqlite3.connect(f"file:{opencode_db()}?mode=ro", uri=True)
-            for sid, t in db.execute("select id, time_updated from session where directory = ? and "
-                                     "parent_id is null and time_updated > ?", (cwd, since * 1000)):
+            with closing(sqlite3.connect(f"file:{opencode_db()}?mode=ro", uri=True)) as db:
+                rows = db.execute("select id, time_updated from session where directory = ? and "
+                                  "parent_id is null and time_updated > ?", (cwd, since * 1000)).fetchall()
+            for sid, t in rows:
                 out.append((sid, t / 1000, lambda s=sid: read_opencode(s)))
         return out
     if h == "claude":
@@ -215,7 +219,8 @@ def prepare(h, cwd, tp=None):
     for name, line in (("exclude", ".dream-lock"), ("attributes", "MEMORY.md merge=union")):
         f = info / name
         if line not in (f.read_text().splitlines() if f.exists() else []):
-            f.open("a").write(line + "\n")
+            with f.open("a") as fh:
+                fh.write(line + "\n")
     for k, v in (("user.name", "dream"), ("user.email", "dream@localhost")):
         if not git(m, "config", k, check=False):
             git(m, "config", k, v)
@@ -228,30 +233,50 @@ def prepare(h, cwd, tp=None):
     (m / ".git/dream").mkdir(exist_ok=True)
     (m / ".git/dream/last").write_text(str(time.time()))  # at start: a failed dream still resets the timer
     w, s = cache(m) / "work", cache(m) / "sessions"
-    if w.exists():
-        git(m, "worktree", "remove", "--force", str(w), check=False)
-    git(m, "worktree", "prune")
+    drop_work(m)
     git(m, "worktree", "add", "-q", "-b", BRANCH, str(w))
     export(real_sessions(h, cwd, since, tp), s)
     return m, w, s
 
 
-def finish(m):
+def is_work(m, w):  # w is a live worktree of m (not a leftover dir, where git would walk up)
+    return w.is_dir() and git(w, "rev-parse", "--show-toplevel", check=False) == str(w.resolve()) \
+        and git(w, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False) == str((Path(m) / ".git").resolve())
+
+
+def drop_work(m):
+    """Remove the work dir (registered worktree or leftover) so BRANCH can be added or deleted."""
+    w = cache(m) / "work"
+    git(m, "worktree", "remove", "--force", str(w), check=False)
+    if w.exists():
+        shutil.rmtree(w)
+    git(m, "worktree", "prune")
+
+
+def park(m):
+    """Commit the work dir's edits onto BRANCH and drop it; delete BRANCH if nothing changed."""
     m = Path(m)
     w = cache(m) / "work"
-    report = w / "DREAM_REPORT.md"
-    msg = report.read_text().strip() if report.exists() else "dream: (no report written)"
-    report.unlink(missing_ok=True)
-    git(w, "add", "-A")
-    changed = git(w, "status", "--porcelain")
-    if changed:
-        git(w, "commit", "-q", "-m", msg)
-    git(m, "worktree", "remove", "--force", str(w))
-    if not changed:
+    changed = ""
+    if is_work(m, w):
+        report = w / "DREAM_REPORT.md"
+        msg = report.read_text().strip() if report.exists() else "dream: (no report written)"
+        report.unlink(missing_ok=True)
+        git(w, "add", "-A")
+        changed = git(w, "status", "--porcelain")
+        if changed:
+            git(w, "commit", "-q", "-m", msg)
+    drop_work(m)
+    if not changed and pending(m) and git(m, "rev-list", "--count", f"HEAD..{BRANCH}") == "0":
         git(m, "branch", "-D", BRANCH)
-        print("dream: nothing worth changing; nothing pending.")
-    else:
+    return pending(m)
+
+
+def finish(m):
+    if park(m):
         print(f"dream parked on branch {BRANCH} in {m}; nothing is live until approved.")
+    else:
+        print("dream: nothing worth changing; nothing pending.")
 
 
 def status(m):
@@ -265,6 +290,10 @@ def status(m):
 def apply(m, choice):
     if not pending(m):
         raise SystemExit(f"No dream is pending in {m}.")
+    if running(m):
+        raise SystemExit("A dream is still running for this memory; try again when it finishes.")
+    if not park(m):  # abandoned before finish: keep its edits, or drop it if it made none
+        return "Rejected; memory unchanged." if choice == ["none"] else "The dream changed nothing; nothing pending."
     git(m, "add", "-A")
     if git(m, "status", "--porcelain"):
         git(m, "commit", "-q", "-m", "session writes")
@@ -292,6 +321,9 @@ def apply(m, choice):
                 git(m, "checkout", BRANCH, "--", f)
             else:
                 git(m, "rm", "-q", "--ignore-unmatch", f)
+        if not git(m, "status", "--porcelain"):
+            git(m, "branch", "-D", BRANCH)
+            return "The approved files are unchanged by the dream; memory unchanged."
         git(m, "commit", "-q", "-m", f"dream partly approved: {' '.join(choice)}")
     git(m, "branch", "-D", BRANCH)
     return "Rejected; memory unchanged." if choice == ["none"] else git(m, "log", "-1", "--stat", "--format=%s")
@@ -335,11 +367,24 @@ def runner(h, m, w, s):
     return ["sh", "-c", cmd.format(prompt=shlex.quote(p), work=shlex.quote(str(w)), sessions=shlex.quote(str(s)))], {}
 
 
+def running(m):  # a lock older than LOCK_HOURS was left by a killed run
+    lock = cache(m) / "lock"
+    try:
+        if time.time() - lock.stat().st_mtime < LOCK_HOURS * 3600:
+            return True
+        lock.rmdir()
+    except OSError:
+        pass
+    return False
+
+
 def run(h, cwd, tp=None):
     m = memory_dir(h, cwd, tp)
     lock = cache(m) / "lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     try:
+        if running(m):
+            raise FileExistsError
         lock.mkdir()
     except FileExistsError:
         return print("dream: another dream is running for this memory.")
