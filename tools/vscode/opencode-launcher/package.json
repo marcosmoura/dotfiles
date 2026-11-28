@@ -14,13 +14,16 @@
   "scripts": {
     "compile": "tsdown",
     "watch": "tsdown --watch",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
     "package": "pnpm run compile && pnpm exec vsce package --allow-missing-repository --out dist/opencode-launcher-${npm_package_version}.vsix"
   },
   "dependencies": {
     "node-pty": "^1.1.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/bun": "1.4.5",
+    "@types/node": "^26.6.11",
     "@types/vscode": "^1.146.0",
     "@vscode/vsce": "^4.1.1",
     "tsdown": "^0.23.7",
@@ -62,5 +65,5 @@
   "engines": {
     "vscode": "^1.146.0"
   },
-  "packageManager": "pnpm@12.18.0"
+  "packageManager": "pnpm@12.23.0"
 }

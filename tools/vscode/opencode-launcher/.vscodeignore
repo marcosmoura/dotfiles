@@ -2,6 +2,7 @@
 .npmrc
 pnpm-lock.yaml
 src/**
+test/**
 tsconfig.json
 tsdown.config.ts
 *.tsbuildinfo

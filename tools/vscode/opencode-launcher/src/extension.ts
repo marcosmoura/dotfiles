@@ -7,7 +7,22 @@ import { OpenCodeTerminal } from "./terminal/OpenCodeTerminal";
 const OPEN_OPENCODE_COMMAND = "opencodeLauncher.launch";
 
 export function activate(context: vscode.ExtensionContext): void {
+  const openTerminals = new Map<vscode.Terminal, OpenCodeTerminal>();
+
   context.subscriptions.push(
+    vscode.window.onDidCloseTerminal((terminal) => {
+      openTerminals.get(terminal)?.dispose();
+      openTerminals.delete(terminal);
+    }),
+    {
+      dispose: () => {
+        for (const terminalPty of openTerminals.values()) {
+          terminalPty.dispose();
+        }
+
+        openTerminals.clear();
+      },
+    },
     vscode.commands.registerCommand(OPEN_OPENCODE_COMMAND, () => {
       const cwd = resolveWorkspaceDirectory();
 
@@ -28,7 +43,7 @@ export function activate(context: vscode.ExtensionContext): void {
         pty: terminalPty,
       });
 
-      context.subscriptions.push(terminalPty);
+      openTerminals.set(terminal, terminalPty);
 
       terminal.show();
     }),

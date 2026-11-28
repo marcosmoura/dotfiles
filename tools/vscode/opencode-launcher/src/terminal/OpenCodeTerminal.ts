@@ -18,7 +18,16 @@ type OpenCodeTerminalOptions = {
  * We also match OSC 2 (explicit window title).
  */
 // eslint-disable-next-line no-control-regex -- OSC sequences contain ESC/BEL control bytes
-const OSC_TITLE_RE = /\x1b\]([02]);([^\x07\x1b]*?)(?:\x07|\x1b\\)/;
+const OSC_TITLE_RE = /\x1b\]([02]);([^\x07\x1b]*?)(?:\x07|\x1b\\)/g;
+
+/**
+ * Matches an unterminated OSC title sequence (or a prefix of one) at the end
+ * of a chunk, so it can be completed by the next chunk.
+ */
+// eslint-disable-next-line no-control-regex -- OSC sequences contain ESC/BEL control bytes
+const OSC_TITLE_TAIL_RE = /\x1b(?:\](?:[02](?:;[^\x07\x1b]*\x1b?)?)?)?$/;
+
+const MAX_TITLE_BUFFER = 4096;
 
 export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposable {
   readonly title = "OpenCode";
@@ -32,6 +41,7 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
   private currentTitle = this.title;
   private disposed = false;
   private isOpen = false;
+  private titleBuffer = "";
   private ptyProcess?: pty.IPty;
 
   constructor(options: OpenCodeTerminalOptions) {
@@ -126,7 +136,12 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
   }
 
   private extractTitle(data: string): void {
-    const match = OSC_TITLE_RE.exec(data);
+    const text = this.titleBuffer + data;
+    const tail = OSC_TITLE_TAIL_RE.exec(text);
+
+    this.titleBuffer = tail && tail[0].length <= MAX_TITLE_BUFFER ? tail[0] : "";
+
+    const match = [...text.matchAll(OSC_TITLE_RE)].at(-1);
 
     if (!match) {
       return;
