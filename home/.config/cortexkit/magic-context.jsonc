@@ -4,7 +4,7 @@
   "historian": {
     "opencode": {
       "model": {
-        "model": "opencode-go/deepseek-v4.1-flash",
+        "model": "claude-agent/opus",
       },
     },
   },
@@ -13,8 +13,7 @@
     "disable": false,
     "opencode": {
       "model": {
-        "model": "opencode-go/deepseek-v4.1-flash",
-        "variant": "high",
+        "model": "claude-agent/haiku",
       },
     },
     "tasks": {

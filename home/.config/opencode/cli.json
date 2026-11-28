@@ -20,7 +20,7 @@
     "thinking": "hide",
     "image_preview": true,
     "new_location": "inherit",
-    "permissions": "prompt",
+    "permissions": "autoaccept",
     "verbosity": "high",
     "grouping": "auto",
     "tps": true

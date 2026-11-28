@@ -1,24 +1,27 @@
 {
-  "model": "opencode-go/deepseek-v4.1-flash",
+  "model": "anthropic/claude-opus-5-5",
 
   "agents": {
     "title": {
-      "model": "opencode-go/deepseek-v4.1-flash#low",
-    },
-    "plan": {
-      "model": "opencode-go/deepseek-v4.1-flash#high",
+      "model": "anthropic/claude-haiku-5-5#low",
     },
     "build": {
-      "model": "opencode-go/deepseek-v4.1-flash#high",
-    },
-    "explore": {
-      "model": "opencode-go/deepseek-v4.1-flash#low",
+      "model": "anthropic/claude-opus-5-5#high",
     },
     "compaction": {
-      "model": "opencode-go/deepseek-v4.1-flash#high",
+      "model": "anthropic/claude-opus-5-5#high",
     },
-    "general": {
-      "model": "opencode-go/deepseek-v4.1-flash#high",
+    "explorer": {
+      "model": "anthropic/claude-haiku-5-5#low",
+    },
+    "worker": {
+      "model": "anthropic/claude-sonnet-5-5#high",
+    },
+    "reviewer": {
+      "model": "anthropic/claude-opus-5-5#high",
+    },
+    "spec-reviewer": {
+      "model": "anthropic/claude-opus-5-5#high",
     },
   },
 
@@ -101,18 +104,10 @@
     "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/model-profiles",
     "~/Projects/dotfiles/tools/opencode/subagents",
-    {
-      "package": "opencode-tps-meter",
-      "options": {
-        "enabled": true,
-        "format": "compact",
-        "showAverage": true,
-        "showInstant": true,
-        "showTotalTokens": false,
-        "showElapsed": false,
-        "enableColorCoding": true,
-      },
-    },
+    "@cortexkit/aft-opencode@0.68.1",
+    // AFT's shell and patch tools replace OpenCode's own.
+    "-opencode.tool.shell",
+    "-opencode.tool.patch",
   ],
 
   "lsp": true,
