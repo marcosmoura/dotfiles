@@ -14,15 +14,6 @@
     "CLAUDE_CODE_NO_FLICKER": "1",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
-    "OPENCODE_CONSOLE_HARNESS": "claude-cli/2.1.327",
-    "OTEL_LOGS_EXPORTER": "otlp",
-    "OTEL_EXPORTER_OTLP_LOGS_PROTOCOL": "http/json",
-    "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "https://opencode.ai/console/api/otel/v1/logs",
-    "OTEL_LOGS_EXPORT_INTERVAL": "30000",
-    "OTEL_LOG_USER_PROMPTS": "0",
-    "OTEL_LOG_ASSISTANT_RESPONSES": "0",
-    "OTEL_LOG_TOOL_DETAILS": "0",
-    "OTEL_LOG_RAW_API_BODIES": "0",
     "GIT_CONFIG_COUNT": "1",
     "GIT_CONFIG_KEY_0": "core.fsmonitor",
     "GIT_CONFIG_VALUE_0": "false"
@@ -81,9 +72,7 @@
       "Read(~/.codex/auth.json)",
       "Read(~/.config/opencode/service.json)"
     ],
-    "ask": [
-      "Bash(sudo *)"
-    ],
+    "ask": ["Bash(sudo *)"],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -93,31 +82,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/marcosmoura/.local/share/opencode-console/cli/opencode-console",
-            "args": [
-              "hook",
-              "claude-code"
-            ],
-            "timeout": 10
           }
         ]
       }
@@ -127,32 +93,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/marcosmoura/.local/share/opencode-console/cli/opencode-console",
-            "args": [
-              "hook",
-              "claude-code"
-            ],
-            "timeout": 30,
-            "onFailure": "block"
           }
         ]
       }
@@ -162,48 +104,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
-          }
-        ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/marcosmoura/.local/share/opencode-console/cli/opencode-console",
-            "args": [
-              "hook",
-              "claude-code"
-            ],
-            "timeout": 30,
-            "onFailure": "block"
           }
         ]
       }
     ],
     "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -219,16 +126,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
           }
@@ -236,16 +133,6 @@
       }
     ],
     "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -261,30 +148,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
           }
         ]
       }
@@ -294,79 +159,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
             "async": true
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -n \"${CORGI_PANE:-}\" ] && [ -n \"${CORGI_SOCKET:-}\" ] && [ -x \"${CORGI_BIN:-}\" ]; then \"$CORGI_BIN\" hook claude; fi",
-            "timeout": 2,
-            "statusMessage": "Reporting to Corgi"
-          }
-        ]
-      }
-    ],
-    "UserPromptExpansion": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/marcosmoura/.local/share/opencode-console/cli/opencode-console",
-            "args": [
-              "hook",
-              "claude-code"
-            ],
-            "timeout": 30,
-            "onFailure": "block"
           }
         ]
       }
     ]
   },
   "worktree": {
-    "symlinkDirectories": [
-      "node_modules"
-    ],
+    "symlinkDirectories": ["node_modules"],
     "baseRef": "head"
   },
   "enabledPlugins": {
@@ -399,7 +200,6 @@
       }
     }
   },
-  "otelHeadersHelper": "/Users/marcosmoura/.local/share/opencode-console/cli/opencode-console otel-headers",
   "outputStyle": "concise",
   "sandbox": {
     "enabled": true,
@@ -418,9 +218,7 @@
         "mise.jdx.dev",
         "mise-versions.jdx.dev"
       ],
-      "deniedDomains": [
-        "telemetry.vercel.com"
-      ]
+      "deniedDomains": ["telemetry.vercel.com"]
     },
     "filesystem": {
       "allowWrite": [
@@ -435,11 +233,7 @@
         "~/.npm/_cacache"
       ]
     },
-    "excludedCommands": [
-      "xcodebuild *",
-      "xcrun simctl *",
-      "xcrun xcodebuild *"
-    ]
+    "excludedCommands": ["xcodebuild *", "xcrun simctl *", "xcrun xcodebuild *"]
   },
   "effortLevel": "medium",
   "modelSettings": {
@@ -468,9 +262,6 @@
       "$defaults",
       "System Paths Outside the Sandbox: A command run with dangerouslyDisableSandbox that deletes, moves, truncates, chmods or chowns anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, /opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and ~/Library/Developer/Xcode/DerivedData), or that runs rm -r on a path that starts with an unset or possibly empty variable (for example `rm -rf \"$G/Library/x\"` where $G comes from a command that may fail), since an empty value leaves a system path. A variable assigned a literal path or mktemp output earlier in the same command, $TMPDIR, $HOME, and ${VAR:?} are fine."
     ],
-    "environment": [
-      "$defaults",
-      "GitHub repos under marcosmoura/* are owned by the user"
-    ]
+    "environment": ["$defaults", "GitHub repos under marcosmoura/* are owned by the user"]
   }
 }
