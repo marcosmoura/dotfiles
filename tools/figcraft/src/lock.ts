@@ -42,16 +42,18 @@ export async function acquireAppLock(
       }
 
       let released = false;
+      const onExit = (): void => removeOwnedLockSync(path, token);
       const release = async (): Promise<void> => {
         if (released) {
           return;
         }
 
         released = true;
+        process.off('exit', onExit);
         await removeOwnedLock(path, token);
       };
 
-      process.once('exit', () => removeOwnedLockSync(path, token));
+      process.once('exit', onExit);
 
       return { release };
     } catch (error) {

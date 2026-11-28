@@ -142,14 +142,6 @@ describe('mcp server protocol', () => {
     expect(byId.get(3)?.result).toEqual({});
   });
 
-  test('returns a bad tree as a tool error, not a protocol error', async () => {
-    const { replies } = await converse([call(1, 'build', { tree: { frame: 'A', nope: 1 } })]);
-
-    expect(replies[0]?.error).toBeUndefined();
-    expect(replies[0]?.result?.isError).toBe(true);
-    expect(text(replies[0])).toContain('unknown key "nope"');
-  });
-
   test('without FIGKIT_FILE, needs use with an absolute path in the same repository', async () => {
     const repo = join(directory, 'repo');
 
@@ -201,6 +193,14 @@ describe.skipIf(!hasCli)('mcp server tool calls', () => {
       branch: null,
       copy: 'main',
     });
+  });
+
+  test('returns a bad tree as a tool error, not a protocol error', async () => {
+    const { replies } = await converse([call(1, 'build', { tree: { frame: 'A', nope: 1 } })]);
+
+    expect(replies[0]?.error).toBeUndefined();
+    expect(replies[0]?.result?.isError).toBe(true);
+    expect(text(replies[0])).toContain('unknown key "nope"');
   });
 
   test('builds, reads back and exports through tools/call in one session', async () => {

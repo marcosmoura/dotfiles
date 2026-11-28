@@ -147,10 +147,19 @@ export async function stubPath(config: Config): Promise<string> {
   try {
     await Bun.write(script, JSON.stringify([{ command: 'page.list', params: {} }]));
 
-    const child = Bun.spawn([config.figcraftBin, 'run', '--out', temporary, script], {
-      stdout: 'ignore',
-      stderr: 'pipe',
-    });
+    let child;
+
+    try {
+      child = Bun.spawn([config.figcraftBin, 'run', '--out', temporary, script], {
+        stdout: 'ignore',
+        stderr: 'pipe',
+      });
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+
+      throw new Error(`could not make an empty document with figcraft-cli: ${cause}`);
+    }
+
     const [stderr, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
 
     if (code !== 0 || !existsSync(temporary)) {

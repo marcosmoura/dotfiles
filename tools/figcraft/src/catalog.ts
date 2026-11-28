@@ -123,7 +123,9 @@ const FIND_LIMIT = 10_000;
  * fallback for a page with more components than one search returns.
  */
 async function listComponents(engine: Engine, pages: unknown): Promise<unknown> {
-  const roots = asList(pages).map((page) => Number(page.id));
+  const roots = asList(pages)
+    .filter((page) => page.divider !== true)
+    .map((page) => Number(page.id));
   const found = await engine.run(
     roots.flatMap((root) =>
       ['COMPONENT_SET', 'COMPONENT'].map((type) => ({
@@ -256,14 +258,24 @@ export function variableValues(catalog: Catalog, variable: CatalogVariable): str
     .map(([mode, first]) => {
       let current = first;
       let through = '';
+      const seen = new Set([variable.id]);
 
-      for (let depth = 0; depth < 10 && 'alias' in current; depth += 1) {
+      for (let depth = 0; 'alias' in current; depth += 1) {
+        if (depth === 10) {
+          return `${mode} (alias chain too deep)`;
+        }
+
         const target = byId.get(current.alias);
 
         if (!target) {
           return `${mode} → ${current.alias}`;
         }
 
+        if (seen.has(target.id)) {
+          return `${mode} (alias loop)`;
+        }
+
+        seen.add(target.id);
         through = through || target.name;
 
         const names = Object.keys(target.values);
