@@ -26,11 +26,31 @@ function makeContext(
   const toasts: Array<{ message: string; variant?: string }> = [];
   let rendering = false;
   const initial = { active: {}, snapshots: {} };
+  const listeners: Record<string, Array<() => void>> = {};
+  const quotaCalls: string[] = [];
+  const quota: { model?: { providerID: string; modelID: string }; result: unknown } = {
+    result: { status: "unsupported" },
+  };
+  const usageLimits: { data: unknown } = { data: null };
 
   const context = {
     location: { directory },
     data: {
-      location: { default: () => ({ directory }) },
+      on: (type: string, handler: () => void) => {
+        (listeners[type] ??= []).push(handler);
+        return () => {
+          listeners[type] = listeners[type]!.filter((item) => item !== handler);
+        };
+      },
+      location: {
+        default: () => ({ directory }),
+        provider: {
+          list: () => [
+            { id: "claude-agent", name: "Claude Agent" },
+            { id: "opencode-go", name: "OpenCode Go" },
+          ],
+        },
+      },
       session: { get: (sessionID: string) => ({ id: sessionID, agent: "build" }) },
     },
     client: {
@@ -39,16 +59,39 @@ function makeContext(
           switchModelCalls.push(input);
         },
       },
+      rpc: () => ({
+        quota: async ({ providerID }: { providerID: string }) => {
+          quotaCalls.push(providerID);
+          return quota.result;
+        },
+      }),
+      experimental: {
+        usage: {
+          limits: async () => {
+            quotaCalls.push("usage.limits");
+            return { location: { directory }, data: usageLimits.data };
+          },
+        },
+      },
     },
-    theme: { text: { base: "white" } },
+    theme: {
+      text: {
+        base: "white",
+        muted: "gray",
+        feedback: { warning: { base: "yellow" }, error: { base: "red" } },
+      },
+    },
     storage: {
       store: (_key: string, options: { initial: typeof initial }) =>
         [
           options.initial,
           (update: (draft: typeof initial) => void) => update(options.initial),
         ] as const,
+      memory: <T>(_key: string, options: { initial: T }) =>
+        [options.initial, (update: (draft: T) => void) => update(options.initial)] as const,
     },
     ui: {
+      model: { current: () => quota.model },
       slot: (input: SlotRegistration) => {
         slots.push(input);
         return () => {};
@@ -71,6 +114,10 @@ function makeContext(
     layers,
     switchModelCalls,
     toasts,
+    quota,
+    quotaCalls,
+    usageLimits,
+    emit: (type: string) => listeners[type]?.forEach((handler) => handler()),
     render: (slot: SlotRegistration) => {
       rendering = true;
       try {
@@ -232,5 +279,60 @@ describe("session model switching", () => {
     expect(host.switchModelCalls).toEqual([]);
     expect(readFileSync(fixture.configPath, "utf8")).not.toContain("opencode-go");
     expect(host.toasts.some((toast) => toast.variant === "error")).toBe(false);
+  });
+});
+
+describe("quota sidebar", () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test("fetches the quota of the selected model's provider through the RPC", async () => {
+    const host = makeContext("/tmp/model-profiles-test");
+    host.quota.model = { providerID: "anthropic", modelID: "claude-opus-5-5" };
+    const cleanup = plugin.setup!(host.context as never);
+
+    host.emit("session.idle");
+    await flush();
+    expect(host.quotaCalls).toEqual(["anthropic"]);
+
+    // A second finished turn inside the minimum gap does not refetch.
+    host.emit("session.idle");
+    await flush();
+    expect(host.quotaCalls).toEqual(["anthropic"]);
+    if (typeof cleanup === "function") cleanup();
+  });
+
+  test("follows the provider when the selected agent's model changes", async () => {
+    const host = makeContext("/tmp/model-profiles-test");
+    host.quota.model = { providerID: "anthropic", modelID: "claude-opus-5-5" };
+    const cleanup = plugin.setup!(host.context as never);
+
+    host.emit("session.idle");
+    await flush();
+    host.quota.model = { providerID: "opencode-go", modelID: "mimo-v2.6" };
+    host.emit("session.idle");
+    await flush();
+
+    host.quota.model = { providerID: "opencode", modelID: "big-pickle" };
+    host.emit("session.idle");
+    await flush();
+
+    // Go is read with its API key on the server; Zen uses the built-in usage limits.
+    expect(host.quotaCalls).toEqual(["anthropic", "opencode-go", "usage.limits"]);
+    if (typeof cleanup === "function") cleanup();
+  });
+
+  test("does nothing without a selected model, and stops listening on cleanup", async () => {
+    const host = makeContext("/tmp/model-profiles-test");
+    const cleanup = plugin.setup!(host.context as never);
+
+    host.emit("session.idle");
+    await flush();
+    expect(host.quotaCalls).toEqual([]);
+
+    if (typeof cleanup === "function") cleanup();
+    host.quota.model = { providerID: "anthropic", modelID: "claude-opus-5-5" };
+    host.emit("session.idle");
+    await flush();
+    expect(host.quotaCalls).toEqual([]);
   });
 });

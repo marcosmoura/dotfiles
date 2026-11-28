@@ -100,9 +100,62 @@ profile, agent, or field; it can only override values.
 - `/profile <name>` — switch to that profile
 - `/profile default` — restore the original models
 
-The active profile is shown in the TUI sidebar as `Model Profile: <name>`, with
-the name in the profile's `color` (or the theme's text color for `default`, a
-profile without a color, or an unreadable profiles file).
+The active profile is the header of the sidebar's quota section (below),
+`Profile: <name>`, with the name in the profile's `color` (or the theme's text
+color for `default`, a profile without a color, or an unreadable profiles
+file).
+
+## Quota
+
+A collapsible sidebar section, laid out like the host's own sidebar sections,
+shows the quota of the provider behind the prompt's selected model:
+
+```text
+▼ Profile: opencode-go
+Model Provider: OpenCode Go
+● 5h 10% · wk 4% · mo 2%
+resets in 3d 4h
+```
+
+The prompt follows the selected agent, so switching from `build` to `plan`
+shows the provider of `plan`'s model. A meter is the theme's success color,
+its warning color from 80% and its error color once exhausted; the leading dot
+takes the color of the most constrained one. `resets in` counts down to the
+reset of the most constrained window. Collapsing the section hides the
+provider line. Claude Ultra (recorded by Claude Code as Max on a 20x tier) has
+no five-hour window, so its `5h` meter is left out.
+
+| Provider       | Source                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `claude-agent` | Claude Code's login (macOS Keychain, `Claude Code-credentials`), `api.anthropic.com/api/oauth/usage`   |
+| `anthropic`    | Same endpoint when signed in with OAuth; with an API key, the per-minute rate limits (see below)       |
+| `opencode-go`  | The provider's own API key, `opencode.ai/zen/go/v1/usage` (OpenCode's own source): 5h, weekly, monthly |
+| `opencode`     | OpenCode's `experimental.usage.limits`: the Console budgets that cover the provider                    |
+
+OpenCode Go is read by the server half with the Go API key, so it needs no
+Console sign-in. OpenCode's `experimental.usage.limits` returns Zen budgets
+only when its `opencode` integration is signed in to the OpenCode Console (the
+login carries the workspace ID); otherwise the line shows `sign in to Console`,
+and a Zen provider no budget covers shows `no budget`. Any other provider
+shows `n/a`, and a failed lookup shows `unavailable`.
+
+An Anthropic API key has no quota, only per-minute rate limits. The server
+half reads them from the `anthropic-ratelimit-*` headers of each Anthropic
+response and shows the latest as `req` (requests), `in` and `out` (input and
+output tokens); a window past its reset counts as empty. Until the first
+Anthropic request the line shows `no requests yet`. Any other provider
+connected with an API key shows `API key`.
+
+The Anthropic usage endpoint is undocumented and may change. Claude Code's
+login is read by the TUI itself, since it needs nothing from OpenCode.
+OpenCode credentials (including the Go key) and the rate-limit headers stay in
+the server half (`index.ts`), which exposes one RPC, `model-profiles.quota`;
+the TUI only receives percentages and reset times from it. The background
+service loads that server half once per process: after changing it, run
+`opencode service restart` (quitting the TUI does not restart the service).
+Until then the line shows `restart service` for `anthropic` and `opencode-go`.
+The quota is refreshed when the provider changes, after each finished turn (at
+most every 15 seconds) and every minute.
 
 ## Behavior
 
@@ -135,8 +188,9 @@ global config remains the source of truth).
 
 ## Loading
 
-`opencode.jsonc` registers this package directory under `plugins`. Exporting
-`./tui` beside the no-op `index.ts` makes OpenCode load the terminal plugin:
+`opencode.jsonc` registers this package directory under `plugins`. `index.ts`
+is the server half (the quota RPC); exporting `./tui` beside it makes OpenCode
+load the terminal plugin too:
 
 ```json
 {

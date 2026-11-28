@@ -11,6 +11,7 @@ import {
   type Profiles,
   type Resolution,
 } from "./profiles.js";
+import { registerQuotaSidebar } from "./quota-view.js";
 
 interface State {
   active: Record<string, string>;
@@ -178,29 +179,24 @@ export default Plugin.define({
       },
     });
 
-    const unregisterSidebar = context.ui.slot({
-      append: "sidebar.content",
-      render: () => {
-        let name = "default";
-        let color: string | undefined;
-        try {
-          const res = resolve();
-          name = state.active[res.configPath] ?? "default";
-          color = profileColor(name, sidebarProfiles(res));
-        } catch {
-          // Missing, unreadable or invalid profiles: render the name uncolored.
-        }
-        return (
-          <text fg={context.theme.text.base}>
-            Model Profile: <span style={{ fg: color ?? context.theme.text.base }}>{name}</span>
-          </text>
-        );
-      },
-    });
+    // The active profile is drawn inside the quota section's collapsible part.
+    const activeProfile = (): { name: string; color?: string } => {
+      try {
+        const res = resolve();
+        const name = state.active[res.configPath] ?? "default";
+        const color = profileColor(name, sidebarProfiles(res));
+        return color ? { name, color } : { name };
+      } catch {
+        // Missing, unreadable or invalid profiles: render the name uncolored.
+        return { name: "default" };
+      }
+    };
+
+    const unregisterQuota = registerQuotaSidebar(context, activeProfile);
 
     return () => {
       unregisterApp();
-      unregisterSidebar();
+      unregisterQuota();
     };
   },
 });

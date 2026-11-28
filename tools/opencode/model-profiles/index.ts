@@ -1,9 +1,6 @@
-// No-op server entry. Exporting "./tui" beside this file is what makes
-// OpenCode load the terminal plugin; this entry only satisfies the package
-// shape so a single line in `plugins` loads both halves.
-const plugin = {
-  id: "opencode.model-profiles",
-  setup() {},
-};
+// Server entry. It registers the quota RPC the sidebar calls; exporting
+// "./tui" beside this file makes OpenCode load the terminal plugin too, so a
+// single line in `plugins` loads both halves.
+import { serverPlugin } from "./src/server.js";
 
-export default plugin;
+export default serverPlugin;

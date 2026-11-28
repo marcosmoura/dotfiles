@@ -1,0 +1,276 @@
+/**
+ * Provider quota: one normalized shape for every source, plus the parsers and
+ * fetchers that fill it. Everything here is pure or takes its I/O as an
+ * argument, so it is testable without a network or credentials.
+ */
+
+export interface Meter {
+  /** Short window label, e.g. `5h`, `7d`, `wk`. */
+  label: string;
+  /** Used share of the window, 0-100 (may exceed 100 when over the limit). */
+  percent: number;
+  /** Epoch milliseconds when the window resets. */
+  resetsAt?: number;
+  limited?: boolean;
+}
+
+export type Quota =
+  | { status: "ok"; meters: Meter[] }
+  /** No quota source; `hint` (shown instead of `n/a`) says why when known. */
+  | { status: "unsupported"; hint?: string }
+  | { status: "error"; message: string };
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const num = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+// --- Claude subscription (claude-agent, or an Anthropic OAuth credential) ---
+
+export const ANTHROPIC_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+
+/**
+ * `GET /api/oauth/usage`: `{ five_hour: { utilization, resets_at }, seven_day: ... }`.
+ * Ultra has no five-hour window, so `fiveHour: false` leaves it out.
+ */
+export function parseAnthropicUsage(body: unknown, { fiveHour = true } = {}): Meter[] {
+  if (!isObject(body)) throw new Error("unexpected usage response");
+  const windows: Array<[string, string]> = [
+    ...(fiveHour ? [["five_hour", "5h"] as [string, string]] : []),
+    ["seven_day", "7d"],
+  ];
+  const meters: Meter[] = [];
+  for (const [key, label] of windows) {
+    const window = body[key];
+    // A window with no usage yet comes back as null: nothing used, no reset.
+    if (window === null) {
+      meters.push({ label, percent: 0 });
+      continue;
+    }
+    if (!isObject(window)) continue;
+    const percent = num(window.utilization);
+    if (percent === undefined) continue;
+    const resetsAt =
+      typeof window.resets_at === "string" ? Date.parse(window.resets_at) : Number.NaN;
+    meters.push({
+      label,
+      percent,
+      ...(Number.isFinite(resetsAt) ? { resetsAt } : {}),
+      ...(percent >= 100 ? { limited: true } : {}),
+    });
+  }
+  return meters;
+}
+
+export interface ClaudeCodeLogin {
+  token: string;
+  /** Ultra has no five-hour window. */
+  ultra: boolean;
+}
+
+/** `default_claude_max_20x` -> `20x`. */
+const tierMultiplier = (tier: unknown): string | undefined =>
+  typeof tier === "string" ? /_(\d+x)$/.exec(tier)?.[1] : undefined;
+
+/** The access token Claude Code keeps in its credentials JSON, and whether it is Ultra. */
+export function claudeCodeLogin(raw: string): ClaudeCodeLogin | undefined {
+  try {
+    const data = JSON.parse(raw) as unknown;
+    if (!isObject(data) || !isObject(data.claudeAiOauth)) return undefined;
+    const { accessToken, subscriptionType, rateLimitTier } = data.claudeAiOauth;
+    if (typeof accessToken !== "string" || accessToken === "") return undefined;
+    const type = typeof subscriptionType === "string" ? subscriptionType.toLowerCase() : "";
+    const multiplier = tierMultiplier(rateLimitTier);
+    // Max 20x is the Ultra plan; Claude Code records it as `max` on a 20x tier.
+    const ultra =
+      type === "ultra" ||
+      (type === "max" && multiplier === "20x") ||
+      (typeof rateLimitTier === "string" && /ultra/i.test(rateLimitTier));
+    return { token: accessToken, ultra };
+  } catch {
+    return undefined;
+  }
+}
+
+export async function fetchAnthropicUsage(
+  token: string,
+  fetcher: Fetch,
+  options?: { fiveHour?: boolean },
+): Promise<Meter[]> {
+  const response = await fetcher(ANTHROPIC_USAGE_URL, {
+    headers: {
+      authorization: `Bearer ${token}`,
+      "anthropic-beta": "oauth-2025-04-20",
+      accept: "application/json",
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Anthropic usage: HTTP ${response.status}`);
+  return parseAnthropicUsage(await response.json(), options);
+}
+
+// --- Anthropic API key (rate-limit headers of each response) ---
+
+/**
+ * An API key has no quota, only per-minute rate limits, reported on every
+ * response as `anthropic-ratelimit-<kind>-{limit,remaining,reset}`.
+ */
+export function parseAnthropicRateLimits(headers: Headers): Meter[] {
+  const kinds: Array<[string, string]> = [
+    ["requests", "req"],
+    ["input-tokens", "in"],
+    ["output-tokens", "out"],
+  ];
+  const meters: Meter[] = [];
+  for (const [kind, label] of kinds) {
+    const rawRemaining = headers.get(`anthropic-ratelimit-${kind}-remaining`);
+    const limit = Number(headers.get(`anthropic-ratelimit-${kind}-limit`));
+    const remaining = Number(rawRemaining);
+    if (rawRemaining === null || !(limit > 0) || !Number.isFinite(remaining)) continue;
+    const percent = ((limit - remaining) / limit) * 100;
+    const resetsAt = Date.parse(headers.get(`anthropic-ratelimit-${kind}-reset`) ?? "");
+    meters.push({
+      label,
+      percent,
+      ...(Number.isFinite(resetsAt) ? { resetsAt } : {}),
+      ...(remaining <= 0 ? { limited: true } : {}),
+    });
+  }
+  return meters;
+}
+
+/** A window whose reset has passed is empty again. */
+export function expireMeters(meters: Meter[], now: number): Meter[] {
+  return meters.map((item) =>
+    item.resetsAt !== undefined && item.resetsAt <= now ? { label: item.label, percent: 0 } : item,
+  );
+}
+
+// --- OpenCode workspace (opencode-go, opencode) ---
+
+export interface OpenCodeLimits {
+  budgets: Array<{
+    limit: number;
+    spent: number;
+    coverage: "all" | "models";
+    models: Array<{ providerID: string }>;
+    resetsAt: number;
+  }>;
+}
+
+/**
+ * `client.experimental.usage.limits`: a Zen provider is covered by the Console
+ * workspace budgets that apply to it. OpenCode only returns data when its
+ * `opencode` integration is signed in to the Console.
+ */
+export function openCodeQuota(providerID: string, data: OpenCodeLimits | null): Quota {
+  if (!data) return { status: "unsupported", hint: "sign in to Console" };
+  const budgets = data.budgets.filter(
+    (budget) =>
+      budget.coverage === "all" || budget.models.some((model) => model.providerID === providerID),
+  );
+  if (budgets.length === 0) return { status: "unsupported", hint: "no budget" };
+  return {
+    status: "ok",
+    meters: budgets.map((budget) => {
+      const percent = budget.limit > 0 ? (budget.spent / budget.limit) * 100 : 0;
+      return {
+        label: `$${budget.limit}`,
+        percent,
+        resetsAt: budget.resetsAt,
+        ...(percent >= 100 ? { limited: true } : {}),
+      };
+    }),
+  };
+}
+
+/**
+ * `GET https://opencode.ai/zen/go/v1/usage`, the endpoint OpenCode itself reads
+ * Go usage from. It accepts the Go API key, so it works without a Console
+ * sign-in: `{ usage: { rolling|weekly|monthly: { status, percent, resetsAt } } }`.
+ */
+export const GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
+
+const toMillis = (value: unknown): number | undefined => {
+  if (typeof value === "number" && Number.isFinite(value))
+    return value < 1e12 ? value * 1000 : value;
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+};
+
+export function parseGoUsage(body: unknown): Meter[] {
+  if (!isObject(body) || !isObject(body.usage)) throw new Error("unexpected Go usage response");
+  const windows: Array<[string, string]> = [
+    ["rolling", "5h"],
+    ["weekly", "wk"],
+    ["monthly", "mo"],
+  ];
+  const meters: Meter[] = [];
+  for (const [key, label] of windows) {
+    const window = body.usage[key];
+    if (!isObject(window)) continue;
+    const percent = num(window.percent);
+    if (percent === undefined) continue;
+    const resetsAt = toMillis(window.resetsAt);
+    meters.push({
+      label,
+      percent,
+      ...(resetsAt !== undefined ? { resetsAt } : {}),
+      ...(window.status === "rate-limited" || percent >= 100 ? { limited: true } : {}),
+    });
+  }
+  return meters;
+}
+
+export async function fetchGoUsage(key: string, fetcher: Fetch): Promise<Meter[]> {
+  const response = await fetcher(GO_USAGE_URL, {
+    headers: { authorization: `Bearer ${key}`, accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Go usage: HTTP ${response.status}`);
+  return parseGoUsage(await response.json());
+}
+
+// --- Formatting ---
+
+export function formatDuration(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
+  const days = Math.floor(hours / 24);
+  return `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+}
+
+/** `5h 23%`. */
+export function formatMeter(item: Meter): string {
+  return `${item.label} ${Math.round(item.percent)}%`;
+}
+
+/**
+ * How long until the most constrained window resets, e.g. `2d 4h`: an
+ * exhausted window first, else the most used one that reports a reset.
+ */
+export function nextReset(meters: Meter[], now: number): string | undefined {
+  const candidates = meters.filter((item) => item.resetsAt !== undefined && item.resetsAt > now);
+  const pick = candidates.reduce<Meter | undefined>((best, item) => {
+    if (!best) return item;
+    if (Boolean(item.limited) !== Boolean(best.limited)) return item.limited ? item : best;
+    return item.percent > best.percent ? item : best;
+  }, undefined);
+  return pick ? formatDuration(pick.resetsAt! - now) : undefined;
+}
+
+export type Severity = "normal" | "warning" | "error";
+
+export function severity(item: Meter): Severity {
+  if (item.limited || item.percent >= 100) return "error";
+  if (item.percent >= 80) return "warning";
+  return "normal";
+}
