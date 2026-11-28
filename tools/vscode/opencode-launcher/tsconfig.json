@@ -9,7 +9,8 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true,
     "sourceMap": true,
-    "types": ["node", "vscode", "bun"]
+    "rootDir": "src",
+    "types": ["node", "vscode"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts"]
 }

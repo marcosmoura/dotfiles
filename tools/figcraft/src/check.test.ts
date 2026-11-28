@@ -72,7 +72,10 @@ async function makeRepo(project: Record<string, unknown> = {}): Promise<Repo> {
   return { root, file, gitDir: join(root, '.git'), base };
 }
 
-const BRANCH_NODES: FigDocument['nodes'] = { ...MAIN_NODES, [String(R)]: { type: 'TEXT', name: 'Title' } };
+const BRANCH_NODES: FigDocument['nodes'] = {
+  ...MAIN_NODES,
+  [String(R)]: { type: 'TEXT', name: 'Title' },
+};
 const branchDesign: Design = { next: R + 10, nodes: BRANCH_NODES };
 
 describe('check on the main copy', () => {
@@ -126,7 +129,9 @@ describe('check on the main copy', () => {
 
     expect(await check(repo.root, ENV)).toEqual({
       ok: false,
-      reasons: [`the staged ${DESIGN} is not the file in the working tree: run "git add ${DESIGN}"`],
+      reasons: [
+        `the staged ${DESIGN} is not the file in the working tree: run "git add ${DESIGN}"`,
+      ],
     });
   });
 
@@ -156,7 +161,11 @@ describe('check on a branch copy', () => {
 
   test('passes new layers, collections, modes, variables and styles in its range', async () => {
     const repo = await makeRepo();
-    const theme = { id: 'VariableCollectionId:1', name: 'Theme', modes: [{ id: 'VariableCollectionId:1/mode2' }] };
+    const theme = {
+      id: 'VariableCollectionId:1',
+      name: 'Theme',
+      modes: [{ id: 'VariableCollectionId:1/mode2' }],
+    };
 
     await writeDesign(repo.file, { variables: { collections: [theme] } });
     commit(repo.root, 'theme');
@@ -185,7 +194,13 @@ describe('check on a branch copy', () => {
       next: 50,
       nodes: { ...MAIN_NODES, '7': { type: 'FRAME', name: 'Extra' }, '8': {} },
       variables: {
-        collections: [{ id: 'VariableCollectionId:9', name: 'Theme', modes: [{ id: 'VariableCollectionId:9/mode10', name: 'Dark' }] }],
+        collections: [
+          {
+            id: 'VariableCollectionId:9',
+            name: 'Theme',
+            modes: [{ id: 'VariableCollectionId:9/mode10', name: 'Dark' }],
+          },
+        ],
         variables: [{ id: 'VariableID:11', name: 'gap' }],
       },
       styles: [{ id: 'S:12', name: 'Body' }],
@@ -243,7 +258,10 @@ describe('check on a branch copy', () => {
     gitIn(repo.root, 'rm', '-q', DESIGN);
     commit(repo.root, 'no design yet');
     gitIn(repo.root, 'checkout', '-q', '-b', 'feat/x');
-    await writeDesign(repo.file, { next: R + 1, nodes: { [String(R)]: { type: 'FRAME', name: 'New' } } });
+    await writeDesign(repo.file, {
+      next: R + 1,
+      nodes: { [String(R)]: { type: 'FRAME', name: 'New' } },
+    });
     expect(await check(repo.root, ENV)).toEqual({ ok: true, reasons: [] });
 
     await writeDesign(repo.file, branchDesign);
@@ -262,7 +280,9 @@ describe('check on a branch copy', () => {
 
 describe('check during a merge', () => {
   /** `main` and `feat/x` both changed the design file since `base`; HEAD is `head`. */
-  async function divergedRepo(head: 'main' | 'feat/x'): Promise<Repo & { main: string; branch: string }> {
+  async function divergedRepo(
+    head: 'main' | 'feat/x',
+  ): Promise<Repo & { main: string; branch: string }> {
     const repo = await makeRepo();
 
     gitIn(repo.root, 'checkout', '-q', '-b', 'feat/x');
@@ -271,7 +291,9 @@ describe('check during a merge', () => {
     const branch = commit(repo.root, 'branch design');
 
     gitIn(repo.root, 'checkout', '-q', 'main');
-    await writeDesign(repo.file, { nodes: { ...MAIN_NODES, '2': { type: 'FRAME', name: 'Main' } } });
+    await writeDesign(repo.file, {
+      nodes: { ...MAIN_NODES, '2': { type: 'FRAME', name: 'Main' } },
+    });
 
     const main = commit(repo.root, 'main design');
 
@@ -324,7 +346,7 @@ describe('check during a merge', () => {
     expect((await check(repo.root, ENV)).ok).toBe(false);
   });
 
-  test('refuses a staged copy that is not the working file, even when it is HEAD\'s', async () => {
+  test("refuses a staged copy that is not the working file, even when it is HEAD's", async () => {
     const repo = await divergedRepo('feat/x');
 
     await writeFile(join(repo.gitDir, 'MERGE_HEAD'), `${repo.main}\n`);
@@ -399,7 +421,7 @@ describe('check of a replayed commit', () => {
     expect(result.reasons[0]).toBe(REPLAY_MESSAGE);
   });
 
-  test("passes a cherry-pick onto the version its change starts from", async () => {
+  test('passes a cherry-pick onto the version its change starts from', async () => {
     const repo = await replayRepo();
 
     gitIn(repo.root, 'checkout', '-q', '-b', 'from-base', repo.base);
@@ -456,7 +478,7 @@ describe('check of a replayed commit', () => {
     expect(result.reasons[0]).toBe(PICK_MESSAGE);
   });
 
-  test('passes a MERGE_MSG whose conflicts leave out the file, or keep HEAD\'s copy', async () => {
+  test("passes a MERGE_MSG whose conflicts leave out the file, or keep HEAD's copy", async () => {
     const repo = await replayRepo();
 
     await writeFile(join(repo.gitDir, 'MERGE_MSG'), 'msg\n\n# Conflicts:\n#\tother.txt\n');

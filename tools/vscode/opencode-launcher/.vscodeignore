@@ -1,9 +1,11 @@
 .gitignore
 .npmrc
 pnpm-lock.yaml
+pnpm-workspace.yaml
 src/**
 test/**
 tsconfig.json
+tsconfig.test.json
 tsdown.config.ts
 *.tsbuildinfo
 dist/*.vsix

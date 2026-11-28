@@ -256,8 +256,14 @@ describe("OpenCodeTerminal", () => {
       const { names, terminal } = setup();
       const pty = openPty(terminal);
 
+      const buffer = () => (terminal as unknown as { titleBuffer: string }).titleBuffer;
+
       pty.emitData("\x1b]0;Session A\x07");
-      pty.emitData("\x1b]0;Session B\x07");
+      expect(buffer()).toBe("");
+      pty.emitData("\x1b]0;Sess");
+      expect(buffer()).toBe("\x1b]0;Sess");
+      pty.emitData("ion B\x07");
+      expect(buffer()).toBe("");
       pty.emitData("plain output");
 
       expect(names).toEqual(["OpenCode", "Session A", "Session B"]);

@@ -41,7 +41,11 @@ describe('acquireAppLock', () => {
     const baseline = process.listenerCount('exit');
 
     for (let cycle = 0; cycle < 20; cycle += 1) {
-      await (await acquireAppLock(47_800, directory))?.release();
+      const lock = await acquireAppLock(47_800, directory);
+
+      expect(lock).not.toBeNull();
+      expect(process.listenerCount('exit')).toBe(baseline + 1);
+      await lock?.release();
     }
 
     expect(process.listenerCount('exit')).toBe(baseline);
