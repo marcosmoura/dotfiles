@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyPlan } from "../src/config.js";
+import { applyPlan, readConfigState } from "../src/config.js";
 import {
   loadProfiles,
   mergeProfiles,
@@ -424,13 +424,44 @@ describe("planSwitch", () => {
     expect(sets(plan).get("agents.custom.description")).toBe("Custom agent");
   });
 
-  test("removes model from current agents absent from the profile", () => {
+  test("drops whole current agents absent from the profile when model is all they have", () => {
     const plan = planSwitch("go", { go: profile }, current, undefined);
-    expect(paths(plan).sort()).toEqual([
-      "agents.build.model",
-      "agents.general.model",
-      "agents.plan.model",
-    ]);
+    expect(paths(plan).sort()).toEqual(["agents.build", "agents.general", "agents.plan"]);
+  });
+
+  test("removes only model from absent agents that keep other fields", () => {
+    const withPrompt: ConfigState = {
+      agents: { explorer: { model: "openai/gpt-5.6-luna#low", prompt: "Look around" } },
+    };
+    const plan = planSwitch("go", { go: profile }, withPrompt, undefined);
+    expect(paths(plan)).toEqual(["agents.explorer.model"]);
+  });
+
+  test("drops empty agents left behind by earlier switches", () => {
+    const stale: ConfigState = { agents: { explorer: {}, build: { prompt: "Build it" } } };
+    const plan = planSwitch("go", { go: profile }, stale, undefined);
+    expect(paths(plan)).toEqual(["agents.explorer"]);
+  });
+
+  test("never leaves an empty agent object in the written config", () => {
+    const text = `{
+  "model": "openai/gpt-5.6-terra",
+  "agents": {
+    "explorer": {
+      "model": "openai/gpt-5.6-luna#low"
+    },
+    "title": {
+      "model": "openai/gpt-5.6-luna#low"
+    }
+  }
+}
+`;
+    const plan = planSwitch("go", { go: profile }, readConfigState(text), undefined);
+    const out = applyPlan(text, plan);
+    const agents = readConfigState(out).agents ?? {};
+    expect(agents.explorer).toBeUndefined();
+    expect(agents.title).toEqual({ model: "opencode-go/mimo-v2.6#low" });
+    expect(Object.values(agents).every((entry) => Object.keys(entry).length > 0)).toBe(true);
   });
 
   test("removes root model when the profile has none", () => {

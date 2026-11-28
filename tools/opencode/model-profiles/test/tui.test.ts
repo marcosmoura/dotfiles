@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import plugin from "../src/tui.js";
@@ -32,6 +32,8 @@ function makeContext(
     result: { status: "unsupported" },
   };
   const usageLimits: { data: unknown } = { data: null };
+  const dialog: { selection?: string; error?: Error; requests: unknown[] } = { requests: [] };
+  const session: { switchError?: Error } = {};
 
   const context = {
     location: { directory },
@@ -56,6 +58,7 @@ function makeContext(
     client: {
       session: {
         switchModel: async (input: SwitchModelCall) => {
+          if (session.switchError) throw session.switchError;
           switchModelCalls.push(input);
         },
       },
@@ -97,7 +100,13 @@ function makeContext(
         return () => {};
       },
       toast: { show: (toast: { message: string; variant?: string }) => toasts.push(toast) },
-      dialog: { select: async () => undefined },
+      dialog: {
+        select: async (input: unknown) => {
+          dialog.requests.push(input);
+          if (dialog.error) throw dialog.error;
+          return dialog.selection;
+        },
+      },
       router: { current: () => route },
     },
     keymap: {
@@ -117,6 +126,8 @@ function makeContext(
     quota,
     quotaCalls,
     usageLimits,
+    dialog,
+    session,
     emit: (type: string) => listeners[type]?.forEach((handler) => handler()),
     render: (slot: SlotRegistration) => {
       rendering = true;
@@ -255,6 +266,23 @@ describe("session model switching", () => {
     expect(readFileSync(fixture.configPath, "utf8")).toBe(CONFIG);
   });
 
+  test("a model id with its own slashes keeps them when the session switches", async () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      fixture.configPath,
+      CONFIG.replace("openai/gpt-5.6-terra#medium", "openrouter/anthropic/claude-x#high"),
+    );
+    const host = makeContext(fixture.dir, { type: "session", sessionID: "ses_123" });
+
+    await runCommand(host, "go");
+    await runCommand(host, "default");
+
+    expect(host.switchModelCalls[1]).toEqual({
+      sessionID: "ses_123",
+      model: { providerID: "openrouter", id: "anthropic/claude-x", variant: "high" },
+    });
+  });
+
   test("does not touch any session when routed to home", async () => {
     const fixture = makeFixture();
     const host = makeContext(fixture.dir, { type: "home" });
@@ -279,6 +307,109 @@ describe("session model switching", () => {
     expect(host.switchModelCalls).toEqual([]);
     expect(readFileSync(fixture.configPath, "utf8")).not.toContain("opencode-go");
     expect(host.toasts.some((toast) => toast.variant === "error")).toBe(false);
+  });
+
+  test("without a name, picks the profile from a list led by default", async () => {
+    const fixture = makeFixture();
+    const host = makeContext(fixture.dir, { type: "session", sessionID: "ses_123" });
+    host.dialog.selection = "go";
+
+    await runCommand(host, "  ");
+
+    expect(host.dialog.requests).toEqual([
+      {
+        title: "Model profile",
+        current: "default",
+        options: [
+          { title: "default", value: "default", description: "Default models from configuration" },
+          { title: "go", value: "go", description: "OpenCode Go" },
+        ],
+      },
+    ]);
+    expect(readFileSync(fixture.configPath, "utf8")).toContain("opencode-go/mimo-v2.6");
+    expect(host.toasts).toEqual([{ message: "Model profile enabled: go", variant: "success" }]);
+  });
+
+  test("the list marks the active profile and leaves out a missing description", async () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.dir, ".opencode", "model-profiles.jsonc"),
+      JSON.stringify({ profiles: { bare: { model: "openai/gpt-5.6-terra" } } }),
+    );
+    const host = makeContext(fixture.dir);
+
+    await runCommand(host, "bare");
+    await runCommand(host);
+
+    const request = host.dialog.requests[0] as { current: string; options: unknown[] };
+    expect(request.current).toBe("bare");
+    expect(request.options[1]).toEqual({ title: "bare", value: "bare" });
+  });
+
+  test("dismissing the list changes nothing", async () => {
+    const fixture = makeFixture();
+    const host = makeContext(fixture.dir);
+
+    await runCommand(host);
+
+    expect(host.dialog.requests).toHaveLength(1);
+    expect(readFileSync(fixture.configPath, "utf8")).toBe(CONFIG);
+    expect(host.toasts).toEqual([]);
+  });
+
+  test("a failing list reports the error", async () => {
+    const fixture = makeFixture();
+    const host = makeContext(fixture.dir);
+    host.dialog.error = new Error("dialog closed");
+
+    await runCommand(host);
+
+    expect(host.toasts).toEqual([{ message: "dialog closed", variant: "error" }]);
+  });
+
+  test("keeps the saved profile when the session model cannot be switched", async () => {
+    const fixture = makeFixture();
+    const host = makeContext(fixture.dir, { type: "session", sessionID: "ses_123" });
+    host.session.switchError = new Error("session is busy");
+
+    await runCommand(host, "go");
+
+    expect(readFileSync(fixture.configPath, "utf8")).toContain("opencode-go/mimo-v2.6");
+    expect(host.toasts).toEqual([
+      {
+        message: "Profile go saved, but the session model could not be updated: session is busy",
+        variant: "error",
+      },
+      { message: "Model profile enabled: go", variant: "success" },
+    ]);
+  });
+
+  test("an unreadable profiles file names the file", async () => {
+    const fixture = makeFixture();
+    const profilesPath = join(fixture.dir, ".opencode", "model-profiles.jsonc");
+    rmSync(profilesPath);
+    mkdirSync(profilesPath);
+    const host = makeContext(fixture.dir);
+
+    await runCommand(host, "go");
+
+    expect(host.toasts).toEqual([
+      { message: expect.stringContaining(`cannot read ${profilesPath}`), variant: "error" },
+    ]);
+  });
+
+  test("creates the config file when there is none", async () => {
+    const fixture = makeFixture();
+    rmSync(fixture.configPath);
+    const host = makeContext(fixture.dir);
+
+    await runCommand(host, "go");
+
+    const written = JSON.parse(readFileSync(fixture.configPath, "utf8")) as Record<string, unknown>;
+    expect(written).toEqual({
+      model: "opencode-go/mimo-v2.6",
+      agents: { build: { model: "opencode-go/mimo-v2.6#max" } },
+    });
   });
 });
 

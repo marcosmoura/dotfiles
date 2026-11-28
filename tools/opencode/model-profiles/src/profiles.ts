@@ -259,6 +259,16 @@ export function profileColor(name: string, profiles: Profiles): string | undefin
 }
 
 /**
+ * The path that drops an agent's `model`: the whole agent when `model` is its
+ * only field, since OpenCode rejects an empty agent entry.
+ */
+function removeModel(agent: string, entry: AgentEntry): string[] {
+  return Object.keys(entry).every((key) => key === "model")
+    ? ["agents", agent]
+    : ["agents", agent, "model"];
+}
+
+/**
  * Compute config edits for switching to `name`.
  *
  * Named profiles set `model` (variant stripped) and every field of their
@@ -326,13 +336,14 @@ export function planSwitch(
     }
     const currentEntry = currentAgents[agent];
     if (currentEntry && !("model" in entry) && "model" in currentEntry) {
-      plan.remove.push(["agents", agent, "model"]);
+      plan.remove.push(removeModel(agent, { ...currentEntry, ...entry }));
     }
   }
   for (const [agent, entry] of Object.entries(currentAgents)) {
-    if (!(agent in profileAgents) && "model" in entry) {
-      plan.remove.push(["agents", agent, "model"]);
-    }
+    if (agent in profileAgents) continue;
+    if ("model" in entry) plan.remove.push(removeModel(agent, entry));
+    // Left behind by earlier switches, before model-only agents were dropped whole.
+    else if (Object.keys(entry).length === 0) plan.remove.push(["agents", agent]);
   }
   return plan;
 }

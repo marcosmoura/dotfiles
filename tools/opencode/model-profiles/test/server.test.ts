@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import serverEntry from "../index.js";
+import { ModelProfilesRpc } from "../src/rpc.js";
 import {
   CLAUDE_USAGE_BACKOFF,
   CLAUDE_USAGE_TTL,
   cachedClaudeAgentQuota,
   lookupQuota,
+  serverPlugin,
   type ClaudeUsageCacheDeps,
   type QuotaDeps,
 } from "../src/server.js";
@@ -57,6 +60,24 @@ describe("lookupQuota", () => {
       status: "error",
       message: "Claude Code is not signed in",
     });
+  });
+
+  test("opencode-go without a key or token is unsupported", async () => {
+    const { value, urls } = deps({ credentialOf: async () => ({ type: "external" }) });
+    expect(await lookupQuota("opencode-go", value)).toEqual({ status: "unsupported" });
+    expect(urls).toEqual([]);
+  });
+
+  test("opencode-go signed in with OAuth uses its access token", async () => {
+    const seen: string[] = [];
+    const { value } = deps({
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("authorization") ?? "");
+        return new Response(JSON.stringify({ usage: {} }));
+      },
+    });
+    expect((await lookupQuota("opencode-go", value)).status).toBe("ok");
+    expect(seen).toEqual(["Bearer tok"]);
   });
 
   test("opencode-go reads Go usage with its API key", async () => {
@@ -143,6 +164,22 @@ describe("lookupQuota", () => {
       status: "error",
       message: "Anthropic usage: HTTP 500",
     });
+    expect(await lookupQuota("anthropic", value)).toEqual({
+      status: "error",
+      message: "Anthropic usage: HTTP 500",
+    });
+  });
+
+  test("a failing credential lookup becomes an error quota", async () => {
+    const { value } = deps({
+      credentialOf: async () => {
+        throw "keychain locked";
+      },
+    });
+    expect(await lookupQuota("anthropic", value)).toEqual({
+      status: "error",
+      message: "keychain locked",
+    });
   });
 });
 
@@ -211,5 +248,98 @@ describe("cachedClaudeAgentQuota", () => {
     const { state, value } = cached(200);
     state.file = "not json";
     expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
+  });
+});
+
+describe("serverPlugin", () => {
+  type Handler = (input: { model: { providerID: string }; response: { headers: Headers } }) => void;
+
+  function makeContext(connection: unknown = { id: "conn" }) {
+    const state = {
+      hook: undefined as { name: string; handler: Handler; filter: unknown } | undefined,
+      rpc: undefined as { definition: unknown; quota: (input: unknown) => Promise<unknown> } | undefined,
+      disposed: [] as string[],
+    };
+    const context = {
+      session: {
+        hook: async (name: string, handler: Handler, filter: unknown) => {
+          state.hook = { name, handler, filter };
+          return { dispose: async () => void state.disposed.push("hook") };
+        },
+      },
+      provider: {
+        get: async ({ providerID }: { providerID: string }) => {
+          if (providerID === "missing") throw new Error("not found");
+          return { data: { integrationID: providerID } };
+        },
+      },
+      integration: {
+        connection: {
+          active: async () => connection,
+          resolve: async () => ({ type: "key", key: "k" }),
+        },
+      },
+      rpc: {
+        register: async (definition: unknown, handlers: { quota: (input: unknown) => Promise<unknown> }) => {
+          state.rpc = { definition, quota: handlers.quota };
+          return { dispose: async () => void state.disposed.push("rpc") };
+        },
+      },
+    };
+    return { context, state };
+  }
+
+  test("the package entry is the server plugin", () => {
+    expect(serverEntry).toBe(serverPlugin);
+    expect(ModelProfilesRpc.id).toBe("model-profiles");
+  });
+
+  test("serves quota over the RPC from the rate limits of Anthropic responses", async () => {
+    const { context, state } = makeContext();
+    const cleanup = (await serverPlugin.setup(context as never)) as () => Promise<void>;
+
+    expect(state.rpc?.definition).toBe(ModelProfilesRpc);
+    expect(state.hook?.name).toBe("http.response");
+    expect(state.hook?.filter).toEqual({ providerID: "anthropic" });
+    expect(await state.rpc!.quota({ providerID: "anthropic" })).toEqual({
+      status: "unsupported",
+      hint: "no requests yet",
+    });
+
+    // A response without rate-limit headers keeps nothing.
+    state.hook!.handler({ model: { providerID: "anthropic" }, response: { headers: new Headers() } });
+    expect(await state.rpc!.quota({ providerID: "anthropic" })).toEqual({
+      status: "unsupported",
+      hint: "no requests yet",
+    });
+
+    state.hook!.handler({
+      model: { providerID: "anthropic" },
+      response: {
+        headers: new Headers({
+          "anthropic-ratelimit-requests-limit": "50",
+          "anthropic-ratelimit-requests-remaining": "40",
+        }),
+      },
+    });
+    expect(await state.rpc!.quota({ providerID: "anthropic" })).toEqual({
+      status: "ok",
+      meters: [{ label: "req", percent: 20 }],
+    });
+
+    await cleanup();
+    expect(state.disposed).toEqual(["rpc", "hook"]);
+  });
+
+  test("an unknown provider or no active connection is unsupported", async () => {
+    const { context, state } = makeContext();
+    await serverPlugin.setup(context as never);
+    expect(await state.rpc!.quota({ providerID: "missing" })).toEqual({ status: "unsupported" });
+
+    const disconnected = makeContext(null);
+    await serverPlugin.setup(disconnected.context as never);
+    expect(await disconnected.state.rpc!.quota({ providerID: "anthropic" })).toEqual({
+      status: "unsupported",
+    });
   });
 });

@@ -60,8 +60,10 @@ export default Plugin.define({
 
     const parseModelRef = (ref: string): { providerID: string; id: string; variant?: string } => {
       const [base, variant] = ref.split("#");
-      const [providerID, id] = base!.split("/");
-      return { providerID: providerID!, id: id!, ...(variant ? { variant } : {}) };
+      const slash = base!.indexOf("/");
+      const providerID = base!.slice(0, slash);
+      const id = base!.slice(slash + 1);
+      return { providerID, id, ...(variant ? { variant } : {}) };
     };
 
     // The config only affects model *resolution*; an existing session keeps its
