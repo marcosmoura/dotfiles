@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/dream/dream.py\" hook-start claude",
+            "command": "\"$(command -v bun || echo \"$HOME/.bun/bin/bun\")\" \"${CLAUDE_PLUGIN_ROOT}/src/cli.ts\" hook-start",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/dream/dream.py\" hook-end claude",
+            "command": "\"$(command -v bun || echo \"$HOME/.bun/bin/bun\")\" \"${CLAUDE_PLUGIN_ROOT}/src/cli.ts\" hook-end",
             "timeout": 10
           }
         ]

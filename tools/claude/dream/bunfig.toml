@@ -1,0 +1,3 @@
+[test]
+# Most tests drive real git and child processes; a loaded machine can push them past Bun's 5 s.
+timeout = 30000

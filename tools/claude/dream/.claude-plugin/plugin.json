@@ -1,6 +1,6 @@
 {
   "name": "dream",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Memory consolidation for Claude Code auto memory. After a session ends, a background pass reads recent sessions, fixes stale notes and tidies MEMORY.md on a git branch. Nothing goes live until you approve it.",
   "author": { "name": "Marcos Moura" },
   "license": "MIT"
