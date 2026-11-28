@@ -190,12 +190,15 @@ describe("subagents sidebar", () => {
     const frame = lines(setup.captureCharFrame());
 
     expect(frame[1]).toBe("● 0 run · ✓ 1 done · ✕ 1 errors · ■ 1");
-    expect(frame[2]).toMatch(/^✓ 1: Explore +━+ +0:30$/);
-    expect(frame[3]).toMatch(/^  explore · Haiku 5\.5 · high +46K$/);
-    expect(frame[4]).toMatch(/^✕ ↳ general +·+━+·+ +0:10$/);
-    expect(frame[5]).toBe("  general");
-    expect(frame[6]).toMatch(/^■ 2: subagent +·+━+·+ +0:05$/);
-    expect(frame[7]).toBe("");
+    expect(frame[2]).toMatch(/^✓ 1: Explore +0:30$/);
+    expect(frame[3]).toMatch(/^  ━+$/);
+    expect(frame[4]).toMatch(/^  explore · Haiku 5\.5 · high +46K$/);
+    expect(frame[5]).toMatch(/^✕ ↳ general +0:10$/);
+    expect(frame[6]).toMatch(/^  ·+━+·+$/);
+    expect(frame[7]).toBe("  general");
+    expect(frame[8]).toMatch(/^■ 2: subagent +0:05$/);
+    expect(frame[9]).toMatch(/^  ·+━+·+$/);
+    expect(frame[10]).toBe("");
 
     expect(host.calls.messageSync).toEqual(["a", "b", "c"]);
     expect(host.calls.modelSync).toEqual(["/repo", "/other"]);
@@ -211,7 +214,8 @@ describe("subagents sidebar", () => {
     const setup = await host.mount("root");
     const frame = lines(setup.captureCharFrame());
     expect(frame[1]).toBe("● 1 run · ✓ 0 done · ✕ 0 errors");
-    expect(frame[2]).toMatch(/^◐ 1: Work +━+ +1:05$/);
+    expect(frame[2]).toMatch(/^◐ 1: Work +1:05$/);
+    expect(frame[3]).toMatch(/^  ━+$/);
   });
 
   test("opened on a subagent, loads its parent instead of its children", async () => {

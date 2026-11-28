@@ -1,11 +1,10 @@
-// A sidebar section listing the subagents of the session on one timeline: a lane each (its
-// status, title, run and clock) over its agent, model and variant, with how full its context is
-// at the row's end. A click on a lane opens that subagent's session.
+// A sidebar section listing the subagents of the session on one timeline, three lines each: its
+// status, title and clock; its run on the shared time axis; its agent, model and variant, with how
+// full its context is at the line's end. A click on a lane opens that subagent's session.
 import { Plugin, usePlugin } from "@opencode/plugin/tui";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js";
 import {
   axisEnd,
-  cells,
   contextOf,
   endOf,
   fmtClock,
@@ -127,14 +126,10 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
     onCleanup(() => clearInterval(timer));
   });
 
-  // The title column fits the longest label, up to what leaves the lanes a third of the row.
+  // The title takes the row up to the clock; the lane below it takes the whole row.
   const [width, setWidth] = createSignal(0);
-  const labelW = createMemo(() => {
-    const longest = Math.max(0, ...agents().map((a) => cells(a.label))) + 1;
-    const most = Math.max(8, width() - GLYPH_W - CLOCK - 1 - Math.floor(width() / 3));
-    return Math.max(8, Math.min(longest, most));
-  });
-  const laneW = () => Math.max(0, width() - GLYPH_W - labelW() - 1 - CLOCK);
+  const labelW = () => Math.max(0, width() - GLYPH_W - CLOCK - 1);
+  const laneW = () => Math.max(0, width() - GLYPH_W);
   const geometry = createMemo(() => {
     const list = agents();
     return lanes(list, anyRunning() ? now() : axisEnd(list), laneW());
@@ -187,17 +182,19 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
                   <text fg={tone(a().status)} width={GLYPH_W} flexShrink={0}>
                     {GLYPH[a().status]}
                   </text>
-                  <text fg={theme.text.base} width={labelW()} flexShrink={0} wrapMode="none">
-                    {shorten(a().label, labelW() - 1)}
+                  <text fg={theme.text.base} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none">
+                    {shorten(a().label, labelW())}
                   </text>
+                  <box width={CLOCK + 1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+                    <text fg={theme.text.muted}>{clock()}</text>
+                  </box>
+                </box>
+                <box flexDirection="row" paddingLeft={GLYPH_W}>
                   <text flexShrink={0} wrapMode="none">
                     <span style={{ fg: theme.text.faint }}>{"·".repeat(lane().before)}</span>
                     <span style={{ fg: tone(a().status) }}>{"━".repeat(lane().bar)}</span>
                     <span style={{ fg: theme.text.faint }}>{"·".repeat(lane().after)}</span>
                   </text>
-                  <box width={CLOCK + 1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-                    <text fg={theme.text.muted}>{clock()}</text>
-                  </box>
                 </box>
                 <box flexDirection="row" paddingLeft={GLYPH_W}>
                   <text fg={theme.text.muted} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate>
