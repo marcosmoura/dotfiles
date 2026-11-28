@@ -1,12 +1,12 @@
-import { existsSync, statSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync, statSync } from "node:fs";
+import { mkdir, rename, rm } from "node:fs/promises";
+import { join } from "node:path";
 
-import { entryBytes, findEntry, readArchive, writeArchive, type NewEntry } from './archive';
-import { claimClient, clientOwner } from './clients';
-import { clientOf, firstIdOf, imageHashes, parseDocument, readNextId, setNextId } from './document';
-import type { Project } from './project';
-import { BRANCH_CLI_VERSION, cliVersion, compareVersions, type Config } from './settings';
+import { entryBytes, findEntry, readArchive, writeArchive, type NewEntry } from "./archive";
+import { claimClient, clientOwner } from "./clients";
+import { clientOf, firstIdOf, imageHashes, parseDocument, readNextId, setNextId } from "./document";
+import type { Project } from "./project";
+import { BRANCH_CLI_VERSION, cliVersion, compareVersions, type Config } from "./settings";
 
 /** What a write needs to know about a branch copy: whose it is and where the registry lives. */
 export type BranchTarget = {
@@ -26,7 +26,7 @@ export type RangeInfo = {
 };
 
 export function branchTarget(project: Project): BranchTarget | null {
-  return project.copy === 'branch' && project.commonDir
+  return project.copy === "branch" && project.commonDir
     ? { branch: project.branch, commonDir: project.commonDir, mainFile: project.mainFile }
     : null;
 }
@@ -44,7 +44,7 @@ export function requireBranchCli(config: Config): void {
   if (!found || compareVersions(found, BRANCH_CLI_VERSION) < 0) {
     throw new Error(
       `writing a branch copy needs figcraft-cli ${BRANCH_CLI_VERSION} or newer; found ` +
-        `${found ?? '(no version)'} at ${config.figcraftBin}`,
+        `${found ?? "(no version)"} at ${config.figcraftBin}`,
     );
   }
 
@@ -54,7 +54,7 @@ export function requireBranchCli(config: Config): void {
 export async function copyRange(target: BranchTarget, file: string): Promise<RangeInfo> {
   const archive = await readArchive(file);
 
-  return rangeOf(target, readNextId(entryBytes(archive, 'document.json')));
+  return rangeOf(target, readNextId(entryBytes(archive, "document.json")));
 }
 
 async function rangeOf(target: BranchTarget, counter: number): Promise<RangeInfo> {
@@ -85,7 +85,7 @@ async function claimRange(
   }
 
   if (!target.branch) {
-    throw new Error('the checkout is not on a branch (detached HEAD)');
+    throw new Error("the checkout is not on a branch (detached HEAD)");
   }
 
   const client = await claimClient(
@@ -99,7 +99,7 @@ async function claimRange(
 /** Gives a copy its range without FigCraft: only the counter of `document.json` changes. */
 export async function prepareCopy(target: BranchTarget, file: string): Promise<RangeInfo> {
   const archive = await readArchive(file);
-  const document = entryBytes(archive, 'document.json');
+  const document = entryBytes(archive, "document.json");
   const before = readNextId(document);
   const { client, counter } = await claimRange(target, before);
 
@@ -107,7 +107,7 @@ export async function prepareCopy(target: BranchTarget, file: string): Promise<R
     await writeArchive(
       file,
       archive.entries.map((entry): NewEntry =>
-        entry.name === 'document.json'
+        entry.name === "document.json"
           ? { name: entry.name, data: setNextId(document, counter), method: entry.method }
           : { entry },
       ),
@@ -122,7 +122,7 @@ export async function prepareCopy(target: BranchTarget, file: string): Promise<R
  * It is the main document and the base of every container.
  */
 export async function stubPath(config: Config): Promise<string> {
-  let key = 'unknown';
+  let key = "unknown";
 
   try {
     const stat = statSync(config.figcraftBin);
@@ -145,14 +145,14 @@ export async function stubPath(config: Config): Promise<string> {
   const temporary = join(config.tempDir, `stub-${unique}.figcraft`);
 
   try {
-    await Bun.write(script, JSON.stringify([{ command: 'page.list', params: {} }]));
+    await Bun.write(script, JSON.stringify([{ command: "page.list", params: {} }]));
 
     let child;
 
     try {
-      child = Bun.spawn([config.figcraftBin, 'run', '--out', temporary, script], {
-        stdout: 'ignore',
-        stderr: 'pipe',
+      child = Bun.spawn([config.figcraftBin, "run", "--out", temporary, script], {
+        stdout: "ignore",
+        stderr: "pipe",
       });
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
@@ -187,7 +187,7 @@ export async function buildContainer(
   file: string,
 ): Promise<Container> {
   if (!target.branch) {
-    throw new Error('the checkout is not on a branch (detached HEAD)');
+    throw new Error("the checkout is not on a branch (detached HEAD)");
   }
 
   if (!existsSync(file)) {
@@ -195,14 +195,14 @@ export async function buildContainer(
   }
 
   const copy = await readArchive(file);
-  const document = entryBytes(copy, 'document.json');
+  const document = entryBytes(copy, "document.json");
   const before = readNextId(document);
   const { client, counter } = await claimRange(target, before);
   const stub = await readArchive(await stubPath(config));
-  const stubDocument = findEntry(stub, 'document.json');
+  const stubDocument = findEntry(stub, "document.json");
 
   if (!stubDocument) {
-    throw new Error('the empty document figcraft-cli made has no document.json');
+    throw new Error("the empty document figcraft-cli made has no document.json");
   }
 
   containerCounter += 1;
@@ -217,7 +217,7 @@ export async function buildContainer(
         headImages: imageHashes(parseDocument(document)),
         id,
         name: target.branch,
-        state: 'active',
+        state: "active",
         time: Math.floor(Date.now() / 1000),
       },
     ],
@@ -228,17 +228,17 @@ export async function buildContainer(
   await writeArchive(path, [
     { entry: stubDocument },
     {
-      name: 'branches/index.json',
+      name: "branches/index.json",
       data: new TextEncoder().encode(JSON.stringify(index)),
-      method: 'stored',
+      method: "stored",
     },
     { name: `branches/${id}/base.json`, entry: stubDocument },
     {
       name: `branches/${id}/head.json`,
       data: counter === before ? document : setNextId(document, counter),
-      method: 'stored',
+      method: "stored",
     },
-    ...copy.entries.filter((entry) => entry.name.startsWith('images/')).map((entry) => ({ entry })),
+    ...copy.entries.filter((entry) => entry.name.startsWith("images/")).map((entry) => ({ entry })),
   ]);
 
   return { path, id, client };
@@ -256,7 +256,7 @@ export async function writeCopyFromContainer(container: Container, file: string)
     throw new Error(`the saved container has no branch ${container.id}`);
   }
 
-  const index = JSON.parse(new TextDecoder().decode(entryBytes(saved, 'branches/index.json'))) as {
+  const index = JSON.parse(new TextDecoder().decode(entryBytes(saved, "branches/index.json"))) as {
     branches?: { id?: string; headImages?: string[] }[];
   };
   const hashes = index.branches?.find((branch) => branch.id === container.id)?.headImages ?? [];
@@ -271,10 +271,10 @@ export async function writeCopyFromContainer(container: Container, file: string)
 
     return entry;
   });
-  const thumbnail = existsSync(file) ? findEntry(await readArchive(file), 'thumbnail.png') : null;
+  const thumbnail = existsSync(file) ? findEntry(await readArchive(file), "thumbnail.png") : null;
 
   await writeArchive(file, [
-    { name: 'document.json', entry: head },
+    { name: "document.json", entry: head },
     ...images.map((entry) => ({ entry })),
     ...(thumbnail ? [{ entry: thumbnail }] : []),
   ]);

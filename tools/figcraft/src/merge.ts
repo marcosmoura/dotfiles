@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative } from 'node:path';
+import { randomUUID } from "node:crypto";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative } from "node:path";
 
 import {
   buildArchive,
@@ -10,8 +10,8 @@ import {
   type Archive,
   type ArchiveEntry,
   type NewEntry,
-} from './archive';
-import { mergeInProgress, RECEIPT_NAME, type Receipt } from './check';
+} from "./archive";
+import { mergeInProgress, RECEIPT_NAME, type Receipt } from "./check";
 import {
   clientOf,
   imageHashes,
@@ -19,8 +19,8 @@ import {
   readNextId,
   setNextId,
   type FigDocument,
-} from './document';
-import { parseRunOutput, type Command, type RunResult } from './engine';
+} from "./document";
+import { parseRunOutput, type Command, type RunResult } from "./engine";
 import {
   classify,
   fingerprint,
@@ -32,20 +32,20 @@ import {
   stillUnlinked,
   type Report,
   type Restored,
-} from './merge-report';
-import { gitBytes, resolveProject, type Project } from './project';
+} from "./merge-report";
+import { gitBytes, resolveProject, type Project } from "./project";
 import {
   BRANCH_CLI_VERSION,
   cliVersion,
   compareVersions,
   loadConfig,
   resolveBin,
-} from './settings';
+} from "./settings";
 
 /** `into-main`: the checkout is on the main branch. `from-main`: a design branch takes `main`. */
-export type Direction = 'into-main' | 'from-main';
+export type Direction = "into-main" | "from-main";
 
-export type Resolution = 'branch' | 'main';
+export type Resolution = "branch" | "main";
 
 export type MergeOptions = {
   ref: string;
@@ -87,7 +87,7 @@ export type MergeResult = {
   resultPath: string;
   result: Archive;
   /** `document.json` of one of the four archives, parsed on each call: keep one at a time. */
-  document(which: 'base' | 'ours' | 'theirs' | 'result'): FigDocument;
+  document(which: "base" | "ours" | "theirs" | "result"): FigDocument;
 };
 
 /** Git, figcraft-cli and the output, behind functions a unit test can replace. */
@@ -110,7 +110,7 @@ export class MergeError extends Error {
     message: string,
   ) {
     super(message);
-    this.name = 'MergeError';
+    this.name = "MergeError";
   }
 }
 
@@ -152,14 +152,14 @@ export async function mergeCommand(
 }
 
 export function parseMergeArgs(args: string[]): MergeOptions {
-  const options: MergeOptions = { ref: '', review: false, resolve: null };
+  const options: MergeOptions = { ref: "", review: false, resolve: null };
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string;
 
-    if (arg === '--review') {
+    if (arg === "--review") {
       options.review = true;
-    } else if (arg === '--resolve') {
+    } else if (arg === "--resolve") {
       const text = args[index + 1];
 
       if (text === undefined) {
@@ -174,13 +174,13 @@ export function parseMergeArgs(args: string[]): MergeOptions {
         throw new Error(`--resolve is not valid JSON: ${(error as Error).message}`);
       }
 
-      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
         throw new Error('--resolve must be a JSON object: \'{"<key>": "branch" | "main"}\'');
       }
 
       options.resolve = value as Record<string, unknown>;
       index += 1;
-    } else if (!arg.startsWith('--') && !options.ref) {
+    } else if (!arg.startsWith("--") && !options.ref) {
       options.ref = arg;
     } else {
       throw new Error(`unexpected argument "${arg}"`);
@@ -234,7 +234,7 @@ export type Inputs = {
 };
 
 /** Reads the commits and decides the direction; every refusal is a `MergeError` with code 2. */
-export function readInputs(project: Project, ref: string, deps: Pick<MergeDeps, 'git'>): Inputs {
+export function readInputs(project: Project, ref: string, deps: Pick<MergeDeps, "git">): Inputs {
   const text = (args: string[]): string | null => {
     const bytes = deps.git(args);
 
@@ -242,15 +242,15 @@ export function readInputs(project: Project, ref: string, deps: Pick<MergeDeps, 
   };
 
   if (!project.branch) {
-    throw new MergeError(2, 'the checkout is not on a branch (detached HEAD)');
+    throw new MergeError(2, "the checkout is not on a branch (detached HEAD)");
   }
 
   const path = relative(project.root, project.file);
-  const head = text(['rev-parse', '-q', '--verify', 'HEAD^{commit}']);
-  const theirsCommit = text(['rev-parse', '-q', '--verify', `${ref}^{commit}`]);
+  const head = text(["rev-parse", "-q", "--verify", "HEAD^{commit}"]);
+  const theirsCommit = text(["rev-parse", "-q", "--verify", `${ref}^{commit}`]);
 
   if (!head) {
-    throw new MergeError(2, 'HEAD has no commit');
+    throw new MergeError(2, "HEAD has no commit");
   }
 
   if (!theirsCommit) {
@@ -260,21 +260,21 @@ export function readInputs(project: Project, ref: string, deps: Pick<MergeDeps, 
   let direction: Direction;
 
   if (project.branch === project.mainBranch) {
-    direction = 'into-main';
-  } else if (deps.git(['merge-base', '--is-ancestor', theirsCommit, project.mainBranch])) {
-    direction = 'from-main';
+    direction = "into-main";
+  } else if (deps.git(["merge-base", "--is-ancestor", theirsCommit, project.mainBranch])) {
+    direction = "from-main";
   } else {
     throw new MergeError(2, `a design branch merges only with ${project.mainBranch}`);
   }
 
-  const baseCommit = text(['merge-base', head, theirsCommit]);
+  const baseCommit = text(["merge-base", head, theirsCommit]);
 
   if (!baseCommit) {
     throw new MergeError(2, `HEAD and ${ref} have no merge base`);
   }
 
   const blob = (rev: string, label: string): string => {
-    const oid = text(['rev-parse', '-q', '--verify', `${rev}:${path}`]);
+    const oid = text(["rev-parse", "-q", "--verify", `${rev}:${path}`]);
 
     if (!oid) {
       throw new MergeError(2, `${path} is missing in ${label} (${rev.slice(0, 7)})`);
@@ -290,25 +290,25 @@ export function readInputs(project: Project, ref: string, deps: Pick<MergeDeps, 
     theirsCommit,
     baseCommit,
     blobs: {
-      base: blob(baseCommit, 'the merge base'),
-      ours: blob(head, 'HEAD'),
+      base: blob(baseCommit, "the merge base"),
+      ours: blob(head, "HEAD"),
       theirs: blob(theirsCommit, ref),
     },
   };
 }
 
-export type FastPath = 'nothing' | 'theirs-only' | 'already-main' | null;
+export type FastPath = "nothing" | "theirs-only" | "already-main" | null;
 
 /** The fast path the blob ids give, or null for a three-way merge. */
-export function fastPath(inputs: Pick<Inputs, 'direction' | 'blobs'>): FastPath {
+export function fastPath(inputs: Pick<Inputs, "direction" | "blobs">): FastPath {
   const { base, ours, theirs } = inputs.blobs;
 
   if (theirs === base || theirs === ours) {
-    return 'nothing';
+    return "nothing";
   }
 
   if (ours === base) {
-    return inputs.direction === 'into-main' ? 'theirs-only' : 'already-main';
+    return inputs.direction === "into-main" ? "theirs-only" : "already-main";
   }
 
   return null;
@@ -319,18 +319,18 @@ export function checkState(
   project: Project,
   inputs: Inputs,
   ref: string,
-  deps: Pick<MergeDeps, 'git'>,
+  deps: Pick<MergeDeps, "git">,
 ): void {
-  const working = deps.git(['hash-object', '--', project.file]);
+  const working = deps.git(["hash-object", "--", project.file]);
   const workingOid = working ? new TextDecoder().decode(working).trim() : null;
   const bothChanged = inputs.blobs.ours !== inputs.blobs.base;
-  const gitDir = deps.git(['rev-parse', '--absolute-git-dir']);
+  const gitDir = deps.git(["rev-parse", "--absolute-git-dir"]);
   const gitDirPath = gitDir ? new TextDecoder().decode(gitDir).trim() : null;
   // MERGE_HEAD, or SQUASH_MSG after `git merge --squash`. A file staged as one side is no longer
   // unmerged, and that is the case `figkit check` sends here.
   const merging = gitDirPath ? mergeInProgress(gitDirPath) : null;
   const notRun = new MergeError(2, `run "git merge ${ref}" first`);
-  const dirty = new MergeError(2, 'the design file has changes that are not committed');
+  const dirty = new MergeError(2, "the design file has changes that are not committed");
 
   if (bothChanged) {
     if (workingOid !== inputs.blobs.ours) {
@@ -356,8 +356,8 @@ export function sameIdConflicts(conflicts: Conflict[]): Conflict[] {
   return conflicts.filter(
     (conflict) =>
       /^(variable|style)\//.test(conflict.key) &&
-      conflict.branch === 'added' &&
-      conflict.main === 'added',
+      conflict.branch === "added" &&
+      conflict.main === "added",
   );
 }
 
@@ -374,15 +374,15 @@ export function checkResolutions(
   const unknown = Object.keys(given).filter((key) => !keys.has(key));
 
   if (unknown.length > 0) {
-    throw new MergeError(2, `--resolve names keys that are not conflicts: ${unknown.join(', ')}`);
+    throw new MergeError(2, `--resolve names keys that are not conflicts: ${unknown.join(", ")}`);
   }
 
-  const bad = Object.entries(given).filter(([, value]) => value !== 'branch' && value !== 'main');
+  const bad = Object.entries(given).filter(([, value]) => value !== "branch" && value !== "main");
 
   if (bad.length > 0) {
     throw new MergeError(
       2,
-      `a resolution is "branch" or "main": ${bad.map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ')}`,
+      `a resolution is "branch" or "main": ${bad.map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(", ")}`,
     );
   }
 
@@ -391,7 +391,7 @@ export function checkResolutions(
   if (missing.length > 0) {
     throw new MergeError(
       1,
-      `${missing.length} conflict(s) need a resolution: ${missing.join(', ')}`,
+      `${missing.length} conflict(s) need a resolution: ${missing.join(", ")}`,
     );
   }
 
@@ -408,8 +408,8 @@ export function runErrorMessage(error: string): string {
 
   return (
     `FigCraft cannot merge: layer ${match[1]} exists on both sides. Either this branch was ` +
-    'squash-merged into main before (a branch merges once: start a new branch from main), or ' +
-    'both copies were edited as plain files (one of them was not written through figkit).'
+    "squash-merged into main before (a branch merges once: start a new branch from main), or " +
+    "both copies were edited as plain files (one of them was not written through figkit)."
   );
 }
 
@@ -423,12 +423,12 @@ export function sideSummary(label: string, side: ReviewSide | undefined): string
     (items ?? []).filter((item) => item.change === change).length;
   const layers = side?.layers;
   const document = side?.document;
-  const atLeast = side?.truncated ? ' (at least: the list was cut)' : '';
+  const atLeast = side?.truncated ? " (at least: the list was cut)" : "";
 
   return (
-    `${label}: layers ${count(layers, 'added')} added, ${count(layers, 'changed')} changed, ` +
-    `${count(layers, 'removed')} removed; variables and styles ${count(document, 'added')} ` +
-    `added, ${count(document, 'changed')} changed, ${count(document, 'removed')} removed${atLeast}`
+    `${label}: layers ${count(layers, "added")} added, ${count(layers, "changed")} changed, ` +
+    `${count(layers, "removed")} removed; variables and styles ${count(document, "added")} ` +
+    `added, ${count(document, "changed")} changed, ${count(document, "removed")} removed${atLeast}`
   );
 }
 
@@ -439,7 +439,7 @@ export function conflictLines(
   resolutions: Record<string, unknown> | null,
 ): string[] {
   if (conflicts.length === 0) {
-    return ['conflicts: none'];
+    return ["conflicts: none"];
   }
 
   const lines = [`conflicts: ${conflicts.length}`];
@@ -447,17 +447,17 @@ export function conflictLines(
   for (const conflict of conflicts) {
     const layer =
       conflict.id === undefined
-        ? ''
-        : ` layer ${conflict.id} "${cut(conflict.name ?? '', NAME_LIMIT)}"`;
+        ? ""
+        : ` layer ${conflict.id} "${cut(conflict.name ?? "", NAME_LIMIT)}"`;
     const named =
-      conflict.id === undefined && conflict.name ? ` "${cut(conflict.name, NAME_LIMIT)}"` : '';
+      conflict.id === undefined && conflict.name ? ` "${cut(conflict.name, NAME_LIMIT)}"` : "";
     const chosen = resolutions?.[conflict.key];
 
-    lines.push(`  ${conflict.key}${layer}${named} ${conflict.property ?? ''}`.trimEnd());
-    lines.push(`    branch: ${cut(conflict.branch ?? '', VALUE_LIMIT)}`);
-    lines.push(`    main:   ${cut(conflict.main ?? '', VALUE_LIMIT)}`);
+    lines.push(`  ${conflict.key}${layer}${named} ${conflict.property ?? ""}`.trimEnd());
+    lines.push(`    branch: ${cut(conflict.branch ?? "", VALUE_LIMIT)}`);
+    lines.push(`    main:   ${cut(conflict.main ?? "", VALUE_LIMIT)}`);
 
-    if (chosen === 'branch' || chosen === 'main') {
+    if (chosen === "branch" || chosen === "main") {
       lines.push(`    resolved: ${chosen}`);
     }
   }
@@ -465,12 +465,12 @@ export function conflictLines(
   const open = conflicts.some((conflict) => {
     const chosen = resolutions?.[conflict.key];
 
-    return chosen !== 'branch' && chosen !== 'main';
+    return chosen !== "branch" && chosen !== "main";
   });
 
   // The example is for a caller who still has to choose.
   if (open) {
-    const example = Object.fromEntries(conflicts.map((conflict) => [conflict.key, 'branch']));
+    const example = Object.fromEntries(conflicts.map((conflict) => [conflict.key, "branch"]));
 
     lines.push(
       `resolve each with "branch" or "main", e.g.: figkit merge ${ref} --resolve '${JSON.stringify(example)}'`,
@@ -492,7 +492,7 @@ async function mergeSteps(
   const { direction } = inputs;
 
   deps.print(
-    direction === 'into-main'
+    direction === "into-main"
       ? `merge ${ref} (${short(inputs.theirsCommit)}) into ${project.branch} (${short(inputs.head)})`
       : `merge ${ref} (${short(inputs.theirsCommit)}) into the design branch ${project.branch} ` +
           `(${short(inputs.head)})`,
@@ -500,8 +500,8 @@ async function mergeSteps(
 
   const path = fastPath(inputs);
 
-  if (path === 'nothing') {
-    deps.print('nothing to merge');
+  if (path === "nothing") {
+    deps.print("nothing to merge");
 
     return;
   }
@@ -511,7 +511,7 @@ async function mergeSteps(
   if (!version || compareVersions(version, BRANCH_CLI_VERSION) < 0) {
     throw new MergeError(
       2,
-      `merging needs figcraft-cli ${BRANCH_CLI_VERSION} or newer; found ${version ?? '(no version)'}`,
+      `merging needs figcraft-cli ${BRANCH_CLI_VERSION} or newer; found ${version ?? "(no version)"}`,
     );
   }
 
@@ -519,10 +519,10 @@ async function mergeSteps(
     checkState(project, inputs, ref, deps);
   }
 
-  if (path === 'already-main') {
+  if (path === "already-main") {
     deps.print(
       `fast path: only ${ref} changed the design file, so the working file is already its copy. ` +
-        'The next write gives it an id range.',
+        "The next write gives it an id range.",
     );
 
     if (!options.review) {
@@ -534,7 +534,7 @@ async function mergeSteps(
   }
 
   const readBlob = (oid: string, label: string): Archive => {
-    const bytes = deps.git(['cat-file', 'blob', oid]);
+    const bytes = deps.git(["cat-file", "blob", oid]);
 
     if (!bytes) {
       throw new MergeError(2, `cannot read ${label} (${oid})`);
@@ -542,22 +542,22 @@ async function mergeSteps(
 
     return parseArchive(`${label}:${inputs.path}`, bytes);
   };
-  const ours = readBlob(inputs.blobs.ours, 'HEAD');
+  const ours = readBlob(inputs.blobs.ours, "HEAD");
   const theirs = readBlob(inputs.blobs.theirs, ref);
 
-  if (path === 'theirs-only') {
+  if (path === "theirs-only") {
     deps.print(`fast path: only ${ref} changed the design file; it takes the branch's document`);
 
     if (options.review) {
-      deps.print('conflicts: none');
+      deps.print("conflicts: none");
 
       return;
     }
 
-    const document = requireEntry(theirs, 'document.json');
-    const thumbnail = findEntry(theirs, 'thumbnail.png');
-    const base = readBlob(inputs.blobs.base, 'base');
-    const bytes = plainCounter(ours, entryBytes(theirs, 'document.json'));
+    const document = requireEntry(theirs, "document.json");
+    const thumbnail = findEntry(theirs, "thumbnail.png");
+    const base = readBlob(inputs.blobs.base, "base");
+    const bytes = plainCounter(ours, entryBytes(theirs, "document.json"));
 
     // A fast path: FigCraft merged nothing, so there is nothing to check or report.
     await finish(
@@ -567,7 +567,7 @@ async function mergeSteps(
       { base, ours, theirs },
       bytes,
       (images) => [
-        { name: 'document.json', data: bytes, method: document.method },
+        { name: "document.json", data: bytes, method: document.method },
         ...images,
         ...(thumbnail ? [{ entry: thumbnail }] : []),
         ...ours.entries
@@ -580,22 +580,22 @@ async function mergeSteps(
     return;
   }
 
-  const base = readBlob(inputs.blobs.base, 'base');
+  const base = readBlob(inputs.blobs.base, "base");
   // FigCraft's main is always the main branch's file, its branch the design branch's.
-  const figMain = direction === 'into-main' ? ours : theirs;
-  const figBranch = direction === 'into-main' ? theirs : ours;
-  const branchName = direction === 'into-main' ? ref : (project.branch as string);
-  const id = randomUUID().replace(/-/g, '').slice(0, 16);
+  const figMain = direction === "into-main" ? ours : theirs;
+  const figBranch = direction === "into-main" ? theirs : ours;
+  const branchName = direction === "into-main" ? ref : (project.branch as string);
+  const id = randomUUID().replace(/-/g, "").slice(0, 16);
 
   await mkdir(runDir, { recursive: true });
 
-  const container = join(runDir, 'container.figcraft');
+  const container = join(runDir, "container.figcraft");
 
   await writeFile(container, buildContainer(container, id, branchName, base, figMain, figBranch));
 
   const reviewRun = await deps.run(
     container,
-    [{ command: 'branch.review', params: { id } }],
+    [{ command: "branch.review", params: { id } }],
     null,
     runDir,
   );
@@ -607,17 +607,17 @@ async function mergeSteps(
   const review = (reviewRun.steps[0]?.result ?? {}) as Review;
   const conflicts = review.conflicts ?? [];
 
-  deps.print(sideSummary('branch', review.branch));
-  deps.print(sideSummary('main', review.main));
+  deps.print(sideSummary("branch", review.branch));
+  deps.print(sideSummary("main", review.main));
 
   const fatal = sameIdConflicts(conflicts);
 
   if (fatal.length > 0) {
     throw new MergeError(
       2,
-      `both copies made ${fatal.map((conflict) => `${conflict.key} "${conflict.name ?? ''}"`).join(', ')} ` +
-        'with the same id, so one of them was made outside figkit. Delete it on the branch and ' +
-        'make it again through figkit there.',
+      `both copies made ${fatal.map((conflict) => `${conflict.key} "${conflict.name ?? ""}"`).join(", ")} ` +
+        "with the same id, so one of them was made outside figkit. Delete it on the branch and " +
+        "make it again through figkit there.",
     );
   }
 
@@ -634,13 +634,13 @@ async function mergeSteps(
   }
 
   const resolutions = checkResolutions(conflicts, options.resolve);
-  const out = join(runDir, 'out.figcraft');
-  const update = { command: 'branch.updateFromMain', params: { id, resolutions } };
+  const out = join(runDir, "out.figcraft");
+  const update = { command: "branch.updateFromMain", params: { id, resolutions } };
   const merged = await deps.run(
     container,
-    direction === 'into-main'
-      ? [update, { command: 'branch.merge', params: { id } }]
-      : [update, { command: 'branch.open', params: { id } }],
+    direction === "into-main"
+      ? [update, { command: "branch.merge", params: { id } }]
+      : [update, { command: "branch.open", params: { id } }],
     out,
     runDir,
   );
@@ -650,12 +650,12 @@ async function mergeSteps(
   }
 
   const saved = parseArchive(out, new Uint8Array(await Bun.file(out).arrayBuffer()));
-  const savedDocument = requireEntry(saved, 'document.json');
-  const thumbnail = findEntry(saved, 'thumbnail.png');
+  const savedDocument = requireEntry(saved, "document.json");
+  const thumbnail = findEntry(saved, "thumbnail.png");
   const bytes =
-    direction === 'into-main'
-      ? plainCounter(ours, entryBytes(saved, 'document.json'))
-      : entryBytes(saved, 'document.json');
+    direction === "into-main"
+      ? plainCounter(ours, entryBytes(saved, "document.json"))
+      : entryBytes(saved, "document.json");
 
   await finish(
     project,
@@ -664,9 +664,9 @@ async function mergeSteps(
     { base, ours, theirs, saved },
     bytes,
     (images) =>
-      direction === 'into-main'
+      direction === "into-main"
         ? [
-            { name: 'document.json', data: bytes, method: savedDocument.method },
+            { name: "document.json", data: bytes, method: savedDocument.method },
             ...images,
             ...(thumbnail ? [{ entry: thumbnail }] : []),
             ...ours.entries
@@ -681,10 +681,10 @@ async function mergeSteps(
 /** Entries of ours a result replaces: the document, the thumbnail, branches and images. */
 function isReplaced(name: string): boolean {
   return (
-    name === 'document.json' ||
-    name === 'thumbnail.png' ||
-    name.startsWith('branches/') ||
-    name.startsWith('images/')
+    name === "document.json" ||
+    name === "thumbnail.png" ||
+    name.startsWith("branches/") ||
+    name.startsWith("images/")
   );
 }
 
@@ -713,7 +713,7 @@ export function plainCounter(ours: Archive, document: Uint8Array): Uint8Array {
     }
   }
 
-  const counter = Math.max(readNextId(entryBytes(ours, 'document.json')), highest + 1);
+  const counter = Math.max(readNextId(entryBytes(ours, "document.json")), highest + 1);
 
   return readNextId(document) === counter ? document : setNextId(document, counter);
 }
@@ -727,32 +727,32 @@ export function buildContainer(
   figMain: Archive,
   figBranch: Archive,
 ): Uint8Array {
-  const baseDocument = requireEntry(base, 'document.json');
-  const branchDocument = requireEntry(figBranch, 'document.json');
-  const branchBytes = entryBytes(figBranch, 'document.json');
+  const baseDocument = requireEntry(base, "document.json");
+  const branchDocument = requireEntry(figBranch, "document.json");
+  const branchBytes = entryBytes(figBranch, "document.json");
   const index = {
     branches: [
       {
-        baseImages: imageHashes(parseDocument(entryBytes(base, 'document.json'))),
+        baseImages: imageHashes(parseDocument(entryBytes(base, "document.json"))),
         client: clientOf(readNextId(branchBytes)),
         headImages: imageHashes(parseDocument(branchBytes)),
         id,
         name,
-        state: 'active',
+        state: "active",
         time: Math.floor(Date.now() / 1000),
       },
     ],
   };
   const entries: NewEntry[] = figMain.entries
-    .filter((entry) => !entry.name.startsWith('branches/'))
+    .filter((entry) => !entry.name.startsWith("branches/"))
     .map((entry) => ({ entry }));
   const names = new Set(figMain.entries.map((entry) => entry.name));
 
   entries.push(
     {
-      name: 'branches/index.json',
+      name: "branches/index.json",
       data: new TextEncoder().encode(JSON.stringify(index)),
-      method: 'deflate',
+      method: "deflate",
     },
     { name: `branches/${id}/base.json`, entry: baseDocument },
     { name: `branches/${id}/head.json`, entry: branchDocument },
@@ -760,7 +760,7 @@ export function buildContainer(
 
   for (const archive of [figBranch, base]) {
     for (const entry of archive.entries) {
-      if (entry.name.startsWith('images/') && !names.has(entry.name)) {
+      if (entry.name.startsWith("images/") && !names.has(entry.name)) {
         names.add(entry.name);
         entries.push({ entry });
       }
@@ -809,7 +809,7 @@ async function finish(
   ]);
   const resultPath = join(
     dirname(project.file),
-    `.${basename(project.file, '.figcraft')}.merge-${randomUUID()}.figcraft`,
+    `.${basename(project.file, ".figcraft")}.merge-${randomUUID()}.figcraft`,
   );
   let resultBlob: string | null = null;
 
@@ -832,7 +832,7 @@ async function finish(
         result: archive,
         document: (which) =>
           parseDocument(
-            entryBytes(which === 'result' ? archive : archives[which], 'document.json'),
+            entryBytes(which === "result" ? archive : archives[which], "document.json"),
           ),
       });
     }
@@ -845,15 +845,15 @@ async function finish(
     }
 
     // A second look: the state guard accepted ours' blob, or theirs' on the fast path into main.
-    const accepted = fastPath(inputs) === 'theirs-only' ? inputs.blobs.theirs : inputs.blobs.ours;
-    const working = deps.git(['hash-object', '--', project.file]);
+    const accepted = fastPath(inputs) === "theirs-only" ? inputs.blobs.theirs : inputs.blobs.ours;
+    const working = deps.git(["hash-object", "--", project.file]);
 
     if ((working ? new TextDecoder().decode(working).trim() : null) !== accepted) {
-      throw new MergeError(2, 'the design file changed while the merge ran; nothing was written');
+      throw new MergeError(2, "the design file changed while the merge ran; nothing was written");
     }
 
     // The receipt names the file that was written, not what is there a moment after the rename.
-    const written = deps.git(['hash-object', '--', resultPath]);
+    const written = deps.git(["hash-object", "--", resultPath]);
 
     resultBlob = written ? new TextDecoder().decode(written).trim() || null : null;
     await rename(resultPath, project.file);
@@ -871,18 +871,18 @@ async function finish(
  */
 async function checkResult(result: MergeResult, deps: MergeDeps, runDir: string): Promise<void> {
   // One parsed document at a time: each is reduced to fingerprints and dropped.
-  const base = fingerprint(result.document('base'));
-  const ours = fingerprint(result.document('ours'));
-  const theirs = fingerprint(result.document('theirs'));
-  let merged = fingerprint(result.document('result'));
+  const base = fingerprint(result.document("base"));
+  const ours = fingerprint(result.document("ours"));
+  const theirs = fingerprint(result.document("theirs"));
+  let merged = fingerprint(result.document("result"));
   const lost = lostLayers(base, ours, theirs, merged);
 
   if (lost.length > 0) {
     throw new MergeError(2, lostMessage(lost));
   }
 
-  const figMain = result.direction === 'into-main' ? ours : theirs;
-  const figBranch = result.direction === 'into-main' ? theirs : ours;
+  const figMain = result.direction === "into-main" ? ours : theirs;
+  const figBranch = result.direction === "into-main" ? theirs : ours;
   const repairs = layersToRepair(base, figMain, figBranch, merged);
   const restored: Restored[] = [];
 
@@ -890,7 +890,7 @@ async function checkResult(result: MergeResult, deps: MergeDeps, runDir: string)
     const before = result.result;
     const run = await deps.run(
       result.resultPath,
-      [...repairs].map(([style, ids]) => ({ command: 'style.apply', params: { ids, style } })),
+      [...repairs].map(([style, ids]) => ({ command: "style.apply", params: { ids, style } })),
       result.resultPath,
       runDir,
     );
@@ -907,18 +907,18 @@ async function checkResult(result: MergeResult, deps: MergeDeps, runDir: string)
     if (!sameCounterAndVersions(before, after)) {
       throw new MergeError(
         2,
-        'applying the text styles again changed the counter or the versions of the merged file',
+        "applying the text styles again changed the counter or the versions of the merged file",
       );
     }
 
-    merged = fingerprint(parseDocument(entryBytes(after, 'document.json')));
+    merged = fingerprint(parseDocument(entryBytes(after, "document.json")));
 
     const unlinked = stillUnlinked(repairs, merged);
 
     if (unlinked.length > 0) {
       throw new MergeError(
         2,
-        `layers ${unlinked.join(', ')} still lack their text style after it was applied again`,
+        `layers ${unlinked.join(", ")} still lack their text style after it was applied again`,
       );
     }
 
@@ -949,14 +949,14 @@ async function checkResult(result: MergeResult, deps: MergeDeps, runDir: string)
 function sameCounterAndVersions(before: Archive, after: Archive): boolean {
   const versions = (archive: Archive): string[] =>
     archive.entries
-      .filter((entry) => entry.name.startsWith('versions/'))
+      .filter((entry) => entry.name.startsWith("versions/"))
       .map((entry) => entry.name)
       .sort();
   const names = versions(before);
 
   return (
-    readNextId(entryBytes(before, 'document.json')) ===
-      readNextId(entryBytes(after, 'document.json')) &&
+    readNextId(entryBytes(before, "document.json")) ===
+      readNextId(entryBytes(after, "document.json")) &&
     JSON.stringify(names) === JSON.stringify(versions(after)) &&
     names.every((name) => Buffer.from(entryBytes(before, name)).equals(entryBytes(after, name)))
   );
@@ -967,11 +967,11 @@ function sameCounterAndVersions(before: Archive, after: Archive): boolean {
  * one side is not in the staged diff, so nothing else would notice a merge that kept one side.
  */
 async function writeReceipt(inputs: Inputs, deps: MergeDeps, blob: string | null): Promise<void> {
-  const found = deps.git(['rev-parse', '--absolute-git-dir']);
+  const found = deps.git(["rev-parse", "--absolute-git-dir"]);
   const gitDir = found ? new TextDecoder().decode(found).trim() || null : null;
 
   if (!gitDir || !blob) {
-    throw new MergeError(2, 'cannot write the merge receipt: no Git directory or blob id');
+    throw new MergeError(2, "cannot write the merge receipt: no Git directory or blob id");
   }
 
   const receipt: Receipt = { theirs: inputs.theirsCommit, blob };
@@ -992,9 +992,9 @@ async function runCli(
 
   await Bun.write(script, JSON.stringify(commands));
 
-  const child = Bun.spawn([bin, 'run', '--in', input, ...(out ? ['--out', out] : []), script], {
-    stdout: 'pipe',
-    stderr: 'pipe',
+  const child = Bun.spawn([bin, "run", "--in", input, ...(out ? ["--out", out] : []), script], {
+    stdout: "pipe",
+    stderr: "pipe",
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -1006,7 +1006,7 @@ async function runCli(
 }
 
 async function infoCli(bin: string, path: string): Promise<string | null> {
-  const child = Bun.spawn([bin, 'info', path], { stdout: 'pipe', stderr: 'pipe' });
+  const child = Bun.spawn([bin, "info", path], { stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

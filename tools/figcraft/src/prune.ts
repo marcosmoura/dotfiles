@@ -1,6 +1,6 @@
-import { byteLength, truncateToBytes } from './bytes';
+import { byteLength, truncateToBytes } from "./bytes";
 
-const TRUNCATION_MARKER = '…';
+const TRUNCATION_MARKER = "…";
 
 /**
  * Drop nulls and empty containers; drop explicit visual defaults unless `keepDefaults` is set
@@ -15,7 +15,7 @@ export function prune(value: unknown, keepDefaults = false): unknown {
     return items.length ? items : undefined;
   }
 
-  if (value && typeof value === 'object') {
+  if (value && typeof value === "object") {
     const result: Record<string, unknown> = {};
 
     for (const [key, item] of Object.entries(value)) {
@@ -44,17 +44,17 @@ export function prune(value: unknown, keepDefaults = false): unknown {
 
 function isVisualDefault(key: string, item: unknown): boolean {
   return (
-    (key === 'visible' && item === true) ||
-    (key === 'clip' && item === false) ||
-    (key === 'opacity' && item === 1) ||
-    (key === 'rotation' && item === 0) ||
-    (key === 'cornerRadius' && item === 0)
+    (key === "visible" && item === true) ||
+    (key === "clip" && item === false) ||
+    (key === "opacity" && item === 1) ||
+    (key === "rotation" && item === 0) ||
+    (key === "cornerRadius" && item === 0)
   );
 }
 
 /** The `truncated` object FigCraft adds when it paged or shortened a tree itself. */
 export function upstreamTruncated(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
     const truncated = (value as Record<string, unknown>).truncated;
 
     if (truncated !== undefined) {
@@ -112,7 +112,7 @@ function shrinkStrings(value: unknown, maxBytes: number): unknown {
 }
 
 function truncateStrings(value: unknown, maxBytes: number): unknown {
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     if (byteLength(value) <= maxBytes) {
       return value;
     }
@@ -124,7 +124,7 @@ function truncateStrings(value: unknown, maxBytes: number): unknown {
     return value.map((item) => truncateStrings(item, maxBytes));
   }
 
-  if (value && typeof value === 'object') {
+  if (value && typeof value === "object") {
     const result: Record<string, unknown> = {};
 
     for (const [key, item] of Object.entries(value)) {
@@ -150,7 +150,7 @@ function summary(node: Record<string, unknown>): Record<string, unknown> {
 function outline(tool: string, value: unknown): unknown {
   const copy = structuredClone(value) as Record<string, unknown>;
 
-  if (tool === 'inspect_document') {
+  if (tool === "inspect_document") {
     for (const page of (copy.pages as Record<string, unknown>[]) ?? []) {
       if (Array.isArray(page.children)) {
         page.children = page.children.map((child: Record<string, unknown>) => summary(child));
@@ -170,7 +170,7 @@ function outline(tool: string, value: unknown): unknown {
 function rootOnly(tool: string, value: unknown): unknown {
   const copy = structuredClone(value) as Record<string, unknown>;
 
-  if (tool === 'inspect_document') {
+  if (tool === "inspect_document") {
     const pages = (copy.pages as Record<string, unknown>[]) ?? [];
 
     for (const page of pages) {

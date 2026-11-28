@@ -1,9 +1,9 @@
-import { branchTarget } from './branch-copy';
-import { createCatalogStore } from './catalog';
-import { createHeadlessEngine, createLiveEngine, createSessionEngine } from './engine';
-import type { Context } from './ops';
-import { resolveProject } from './project';
-import { loadConfig, resolveBin } from './settings';
+import { branchTarget } from "./branch-copy";
+import { createCatalogStore } from "./catalog";
+import { createHeadlessEngine, createLiveEngine, createSessionEngine } from "./engine";
+import type { Context } from "./ops";
+import { resolveProject } from "./project";
+import { loadConfig, resolveBin } from "./settings";
 
 /**
  * Builds everything a command needs. Live mode attaches to the app here. Headless starts nothing:
@@ -21,7 +21,7 @@ export async function createContext(options: {
   const project = resolveProject(options.cwd ?? process.cwd());
   const branch = branchTarget(project);
 
-  if (options.live && project.copy === 'branch') {
+  if (options.live && project.copy === "branch") {
     throw new Error(`live mode works on the main copy only; ${project.file} is a branch copy`);
   }
 

@@ -178,18 +178,17 @@ describe("OpenCodeTerminal", () => {
       expect(writes).toEqual([data]);
     });
 
-    test.each([
-      ["OC | Session A"],
-      ["OC|Session A"],
-      ["OC  |  Session A"],
-    ])("strips the OC prefix from %p", (raw) => {
-      const { names, terminal } = setup();
-      const pty = openPty(terminal);
+    test.each([["OC | Session A"], ["OC|Session A"], ["OC  |  Session A"]])(
+      "strips the OC prefix from %p",
+      (raw) => {
+        const { names, terminal } = setup();
+        const pty = openPty(terminal);
 
-      pty.emitData(`\x1b]0;${raw}\x07`);
+        pty.emitData(`\x1b]0;${raw}\x07`);
 
-      expect(names).toEqual(["OpenCode", "Session A"]);
-    });
+        expect(names).toEqual(["OpenCode", "Session A"]);
+      },
+    );
 
     test("ignores other OSC codes", () => {
       const { names, terminal } = setup();

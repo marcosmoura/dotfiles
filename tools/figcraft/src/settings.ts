@@ -1,6 +1,6 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, readdirSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 
 export type Config = {
   figcraftBin: string;
@@ -21,9 +21,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     figcraftBin:
       env.FIGCRAFT_BIN ??
-      Bun.which('figcraft-cli') ??
-      join(homedir(), '.local/bin', 'figcraft-cli'),
-    appPath: env.FIGCRAFT_APP_PATH ?? '/Applications/FigCraft.app',
+      Bun.which("figcraft-cli") ??
+      join(homedir(), ".local/bin", "figcraft-cli"),
+    appPath: env.FIGCRAFT_APP_PATH ?? "/Applications/FigCraft.app",
     useApp: true,
     controlPort: portEnv(env.FIGCRAFT_CONTROL_PORT, 47_800),
     controlWaitMs: integerEnv(env.FIGKIT_CONTROL_WAIT_MS, 3_000),
@@ -31,7 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     requestTimeoutMs: integerEnv(env.FIGKIT_REQUEST_TIMEOUT_MS, 120_000),
     maxBytes: integerEnv(env.FIGKIT_MAX_BYTES, 16_384),
     maxShotSize: integerEnv(env.FIGKIT_MAX_SHOT_SIZE, 1_600),
-    tempDir: join(env.TMPDIR ?? tmpdir(), 'figkit'),
+    tempDir: join(env.TMPDIR ?? tmpdir(), "figkit"),
   };
 }
 
@@ -56,9 +56,9 @@ function integerEnv(raw: string | undefined, fallback: number): number {
 }
 
 /** The oldest figcraft-cli with what figkit relies on: node.find, `fields` and variable fills. */
-export const MIN_CLI_VERSION = '0.16.0';
+export const MIN_CLI_VERSION = "0.16.0";
 
-const MISE_INSTALLS = join(homedir(), '.local/share/mise/installs/github-storytold-figcraft');
+const MISE_INSTALLS = join(homedir(), ".local/share/mise/installs/github-storytold-figcraft");
 
 /**
  * Picks the figcraft-cli to run. `FIGCRAFT_BIN` is used as given. Otherwise the one on `PATH`
@@ -87,17 +87,17 @@ export function resolveBin(
   }
 
   throw new Error(
-    `figcraft-cli ${found ?? '(not found)'} at ${config.figcraftBin} is too old; figkit needs ` +
+    `figcraft-cli ${found ?? "(not found)"} at ${config.figcraftBin} is too old; figkit needs ` +
       `${MIN_CLI_VERSION} or newer. Pin it in the project's mise config or set FIGCRAFT_BIN.`,
   );
 }
 
 /** The oldest figcraft-cli whose branch tabs figkit relies on to write a branch copy. */
-export const BRANCH_CLI_VERSION = '0.17.0';
+export const BRANCH_CLI_VERSION = "0.17.0";
 
 export function cliVersion(bin: string): string | null {
   try {
-    const result = Bun.spawnSync([bin, '--version'], { stdout: 'pipe', stderr: 'ignore' });
+    const result = Bun.spawnSync([bin, "--version"], { stdout: "pipe", stderr: "ignore" });
     const match = /(\d+\.\d+\.\d+)/.exec(new TextDecoder().decode(result.stdout));
 
     return result.exitCode === 0 && match ? (match[1] as string) : null;
@@ -119,15 +119,15 @@ function newestInstall(installs: string): string | null {
     .filter((version) => compareVersions(version, MIN_CLI_VERSION) >= 0)
     .sort(compareVersions)
     .reverse()
-    .map((version) => join(installs, version, 'figcraft-cli'))
+    .map((version) => join(installs, version, "figcraft-cli"))
     .filter((path) => existsSync(path));
 
   return usable[0] ?? null;
 }
 
 export function compareVersions(a: string, b: string): number {
-  const left = a.split('.').map(Number);
-  const right = b.split('.').map(Number);
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
 
   for (let index = 0; index < 3; index += 1) {
     const difference = (left[index] ?? 0) - (right[index] ?? 0);

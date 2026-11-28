@@ -96,7 +96,11 @@ export const fmtClock = (ms: number) => {
 
 /** `950`, `82K`, `1.0M`. */
 export const fmtTokens = (n: number) =>
-  n < 1000 ? String(n) : n < 999_500 ? `${Math.round(n / 1000)}K` : `${(n / 1_000_000).toFixed(1)}M`;
+  n < 1000
+    ? String(n)
+    : n < 999_500
+      ? `${Math.round(n / 1000)}K`
+      : `${(n / 1_000_000).toFixed(1)}M`;
 
 /** The terminal cells a string takes: a wide character such as an emoji takes two. */
 export const cells = (s: string) => Bun.stringWidth(s);
@@ -121,16 +125,21 @@ export const prettyModel = (id: string, name?: string) => {
     .replace(/-\d{8}$/, "")
     .split("-")
     .filter(Boolean);
-  const words = parts.filter((p) => !/^\d+$/.test(p)).map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  const words = parts
+    .filter((p) => !/^\d+$/.test(p))
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1));
   const version = parts.filter((p) => /^\d+$/.test(p)).join(".");
   return [...words, version].filter(Boolean).join(" ");
 };
 
 /** How full the context was at the last response that reported its tokens. */
-export const contextOf = (messages: readonly { type: string; tokens?: TokensLike }[]): number | null => {
+export const contextOf = (
+  messages: readonly { type: string; tokens?: TokensLike }[],
+): number | null => {
   for (let i = messages.length - 1; i >= 0; i--) {
     const t = messages[i]?.tokens;
-    if (messages[i]?.type === "assistant" && t) return t.input + t.output + t.reasoning + t.cache.read + t.cache.write;
+    if (messages[i]?.type === "assistant" && t)
+      return t.input + t.output + t.reasoning + t.cache.read + t.cache.write;
   }
   return null;
 };
@@ -143,7 +152,10 @@ export const lanes = (list: readonly Span[], now: number, width: number): Lane[]
   const span = Math.max(1, end - start);
   return list.map((a) => {
     const from = Math.min(width - 1, Math.max(0, Math.floor(((a.start - start) / span) * width)));
-    const to = Math.min(width, Math.max(from + 1, Math.ceil((((a.end ?? now) - start) / span) * width)));
+    const to = Math.min(
+      width,
+      Math.max(from + 1, Math.ceil((((a.end ?? now) - start) / span) * width)),
+    );
     return { before: from, bar: to - from, after: width - to };
   });
 };

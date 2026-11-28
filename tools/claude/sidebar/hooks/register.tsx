@@ -6,11 +6,11 @@
 // it lists the prompts waiting for the running turn and previews the images pasted into the
 // draft. The thread itself stays Claude Code's. Beyond that it only watches: every event hook
 // passes its event on.
-import { atom, read, update } from 'claude-code';
-import type { ElementTable, EngineInterface, Register, RenderChildren } from 'claude-code';
+import { atom, read, update } from "claude-code";
+import type { ElementTable, EngineInterface, Register, RenderChildren } from "claude-code";
 
-import type { Agent, Breakdown, Local, Main, Prompt, Rail, Status, Usage } from '../types';
-import type { Left, Thumb } from './core';
+import type { Agent, Breakdown, Local, Main, Prompt, Rail, Status, Usage } from "../types";
+import type { Left, Thumb } from "./core";
 import {
   BRANCH_ICON,
   ZERO,
@@ -53,10 +53,10 @@ import {
   usageOf,
   whereOf,
   windowOf,
-} from './core';
+} from "./core";
 
-const PANE = 'sidebar';
-const OPEN = { id: PANE, title: 'Sidebar', columns: 64 };
+const PANE = "sidebar";
+const OPEN = { id: PANE, title: "Sidebar", columns: 64 };
 /** The cells the pane keeps clear at its left and right edges. */
 const PAD_X = 3;
 /** Cards kept: the pane draws the latest few, and a long session should not grow its state. */
@@ -68,7 +68,7 @@ const MAX_LANES = 9;
 /** The rows of the opened rail of prompts: a window that keeps the prompt being read in it. */
 const MAX_PROMPTS = 8;
 /** Where Anthropic tells an account its limits, the weekly one scoped to the Fable models among them. */
-const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
+const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 /** It answers for the whole account and limits its callers: every session together asks at most this often. */
 const USAGE_EVERY_MS = 5 * 60_000;
 /**
@@ -76,15 +76,15 @@ const USAGE_EVERY_MS = 5 * 60_000;
  * under dark lettering. The surface also inverts a label the pointer is on, so the hover names its
  * colours the other way round and inverts them itself: inverted once or twice over, it reads the same.
  */
-const HOVER = { color: 'inactive', backgroundColor: 'inverseText', inverse: true };
+const HOVER = { color: "inactive", backgroundColor: "inverseText", inverse: true };
 /** The grid's label columns, and the cells its right column takes (its label, a gap, a short figure). */
 const LEFT_LABEL = 9;
 const RIGHT_LABEL = 12;
 const RIGHT = 22;
 /** The accent: the box around the person's prompt, the mode in the row under the prompt. */
-const FRAME = 'bashBorder';
+const FRAME = "bashBorder";
 /** Quiet lettering: the queued prompts, the row under the prompt's details. */
-const MUTED = 'inactive';
+const MUTED = "inactive";
 /** Where the band above the prompt starts. */
 const INSET = 3;
 /** A thumbnail of a pasted image: this many rows of cells, and no wider than this many columns. */
@@ -105,33 +105,33 @@ const AGENTS_EVERY_MS = 5000;
 /** The least characters of a waiting prompt that tell it apart inside a longer row. */
 const TOLD_APART = 8;
 /** Tools that can change the working tree: the uncommitted lines are counted again after one ran. */
-const WRITES = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash']);
+const WRITES = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"]);
 
 /** A subagent on the timeline: its glyph, and the colour its kind has in the counts above. */
-const GLYPH: Record<Status, string> = { running: '◐', done: '✓', failed: '✗', stopped: '■' };
+const GLYPH: Record<Status, string> = { running: "◐", done: "✓", failed: "✗", stopped: "■" };
 const TONE: Record<Status, string> = {
-  running: 'warning',
-  done: 'success',
-  failed: 'error',
-  stopped: 'error',
+  running: "warning",
+  done: "success",
+  failed: "error",
+  stopped: "error",
 };
 /** The context categories' colours, in the order the engine lists them. */
 const PALETTE = [
-  'merged',
-  'ide',
-  'success',
-  'error',
-  'bashBorder',
-  'warning',
-  'planMode',
-  'claude',
+  "merged",
+  "ide",
+  "success",
+  "error",
+  "bashBorder",
+  "warning",
+  "planMode",
+  "claude",
 ];
-const categoryColor = (i: number) => PALETTE[i % PALETTE.length] ?? 'text';
+const categoryColor = (i: number) => PALETTE[i % PALETTE.length] ?? "text";
 
 const MAIN: Main = {
-  model: '',
-  effort: '',
-  mode: '',
+  model: "",
+  effort: "",
+  mode: "",
   turnStartedAt: null,
   requestMs: 0,
   last: null,
@@ -146,27 +146,27 @@ const USAGE: Usage = {
   limits: [],
 };
 const BREAKDOWN: Breakdown = { categories: [], compactAt: null };
-const LOCAL: Local = { project: '', worktree: '', branch: '', version: '', changes: null };
+const LOCAL: Local = { project: "", worktree: "", branch: "", version: "", changes: null };
 const RAIL: Rail = { prompts: [], reading: null };
 
 // Bump a tag when its value's fields change: it declines what an earlier version stored, which outlives a reload.
-const main = atom({ plugin: 'sidebar', key: 'main' } as const, MAIN, { shape: 'main-2' });
-const usage = atom({ plugin: 'sidebar', key: 'usage' } as const, USAGE, { shape: 'usage-1' });
-const breakdown = atom({ plugin: 'sidebar', key: 'breakdown' } as const, BREAKDOWN, {
-  shape: 'breakdown-1',
+const main = atom({ plugin: "sidebar", key: "main" } as const, MAIN, { shape: "main-2" });
+const usage = atom({ plugin: "sidebar", key: "usage" } as const, USAGE, { shape: "usage-1" });
+const breakdown = atom({ plugin: "sidebar", key: "breakdown" } as const, BREAKDOWN, {
+  shape: "breakdown-1",
 });
-const local = atom({ plugin: 'sidebar', key: 'local' } as const, LOCAL, { shape: 'local-3' });
-const sandbox = atom({ plugin: 'sidebar', key: 'sandbox' } as const, null, { shape: 'sandbox-2' });
-const agents = atom({ plugin: 'sidebar', key: 'agents' } as const, [], { shape: 'agents-5' });
-const rail = atom({ plugin: 'sidebar', key: 'rail' } as const, RAIL, { shape: 'rail-1' });
-const typed = atom({ plugin: 'sidebar', key: 'typed' } as const, []);
-const draft = atom({ plugin: 'sidebar', key: 'draft' } as const, []);
-const fable = atom({ plugin: 'sidebar', key: 'fable' } as const, null);
-const tick = atom({ plugin: 'sidebar', key: 'tick' } as const, 0);
-const isContextOpen = atom({ plugin: 'sidebar', key: 'isContextOpen' } as const, false);
-const isRailOpen = atom({ plugin: 'sidebar', key: 'isRailOpen' } as const, false);
-const isMcpOpen = atom({ plugin: 'sidebar', key: 'isMcpOpen' } as const, false);
-const isAgentsOpen = atom({ plugin: 'sidebar', key: 'isAgentsOpen' } as const, true);
+const local = atom({ plugin: "sidebar", key: "local" } as const, LOCAL, { shape: "local-3" });
+const sandbox = atom({ plugin: "sidebar", key: "sandbox" } as const, null, { shape: "sandbox-2" });
+const agents = atom({ plugin: "sidebar", key: "agents" } as const, [], { shape: "agents-5" });
+const rail = atom({ plugin: "sidebar", key: "rail" } as const, RAIL, { shape: "rail-1" });
+const typed = atom({ plugin: "sidebar", key: "typed" } as const, []);
+const draft = atom({ plugin: "sidebar", key: "draft" } as const, []);
+const fable = atom({ plugin: "sidebar", key: "fable" } as const, null);
+const tick = atom({ plugin: "sidebar", key: "tick" } as const, 0);
+const isContextOpen = atom({ plugin: "sidebar", key: "isContextOpen" } as const, false);
+const isRailOpen = atom({ plugin: "sidebar", key: "isRailOpen" } as const, false);
+const isMcpOpen = atom({ plugin: "sidebar", key: "isMcpOpen" } as const, false);
+const isAgentsOpen = atom({ plugin: "sidebar", key: "isAgentsOpen" } as const, true);
 
 /** Whether a reading moved. One that did not is not written, so nothing is redrawn for it. */
 const differs = (known: unknown, next: unknown) => JSON.stringify(known) !== JSON.stringify(next);
@@ -189,7 +189,7 @@ let publishing: Promise<void> = Promise.resolve();
 const ORDER_AWK =
   'BEGIN { n = split(ids, a, ","); for (i = 1; i <= n; i++) want[substr(a[i], 1, 23)] = 1 } ' +
   '{ s = $0; while (match(s, /"uuid":"[0-9a-f-]+"/)) { u = substr(s, RSTART + 8, 23); ' +
-  'if ((u in want) && !(u in seen)) { seen[u] = 1; print u } s = substr(s, RSTART + RLENGTH) } }';
+  "if ((u in want) && !(u in seen)) { seen[u] = 1; print u } s = substr(s, RSTART + RLENGTH) } }";
 let transcript: string | undefined;
 let isOrdered = false;
 
@@ -207,10 +207,10 @@ const orderOf = async ($: EngineInterface, ids: readonly string[]) => {
   try {
     const file = await transcriptOf($);
     if (file === undefined || ids.length === 0) return undefined;
-    const ran = await $.process.run(['awk', '-v', `ids=${ids.join(',')}`, ORDER_AWK, file], {
+    const ran = await $.process.run(["awk", "-v", `ids=${ids.join(",")}`, ORDER_AWK, file], {
       timeoutMs: 10_000,
     });
-    return ran.exitCode === 0 ? ran.stdout.split('\n').filter((id) => id !== '') : undefined;
+    return ran.exitCode === 0 ? ran.stdout.split("\n").filter((id) => id !== "") : undefined;
   } catch {
     return undefined;
   }
@@ -241,7 +241,7 @@ const publish = async ($: EngineInterface) => {
  * by category too, which the engine estimates locally.
  */
 const refreshUsage = async ($: EngineInterface, isBrokenDown = false) => {
-  const u = await $.session.usage(isBrokenDown ? { breakdown: 'summary' } : undefined);
+  const u = await $.session.usage(isBrokenDown ? { breakdown: "summary" } : undefined);
   const figures = { startedAt: u.startedAt, ...usageOf(u) };
   if (differs(await read($, usage), figures)) await update($, usage, () => figures);
   if (u.context.breakdown === undefined) return;
@@ -268,7 +268,7 @@ const syncAgents = async ($: EngineInterface) => {
 /** A git command's output, in the session's directory; null where it fails or git is missing. */
 const git = async ($: EngineInterface, ...args: string[]) => {
   try {
-    const ran = await $.process.run(['git', ...args], { timeoutMs: 5000 });
+    const ran = await $.process.run(["git", ...args], { timeoutMs: 5000 });
     return ran.exitCode === 0 ? ran.stdout.trim() : null;
   } catch {
     return null;
@@ -278,8 +278,8 @@ const git = async ($: EngineInterface, ...args: string[]) => {
 /** Uncommitted lines: those of the unstaged diff and of the staged one, added up. */
 const gitChanges = async ($: EngineInterface) => {
   const [unstaged, staged] = await Promise.all([
-    git($, 'diff', '--shortstat'),
-    git($, 'diff', '--cached', '--shortstat'),
+    git($, "diff", "--shortstat"),
+    git($, "diff", "--cached", "--shortstat"),
   ]);
   return unstaged === null || staged === null ? null : changesOf(`${unstaged}\n${staged}`);
 };
@@ -288,12 +288,12 @@ const refreshLocal = async ($: EngineInterface) => {
   const [revParse, root, version, changes] = await Promise.all([
     git(
       $,
-      'rev-parse',
-      '--path-format=absolute',
-      '--show-toplevel',
-      '--git-common-dir',
-      '--abbrev-ref',
-      'HEAD',
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir",
+      "--abbrev-ref",
+      "HEAD",
     ),
     $.session.root(),
     $.session.version(),
@@ -321,7 +321,7 @@ const askFable = async ($: EngineInterface) => {
     const login = await $.session.authorize();
     if (login === null) return undefined;
     const reply = await $.http.fetch(USAGE_URL, {
-      headers: { 'anthropic-beta': 'oauth-2025-04-20' },
+      headers: { "anthropic-beta": "oauth-2025-04-20" },
       auth: login.handle,
     });
     return reply.ok ? fableOf(reply.text) : undefined;
@@ -342,14 +342,14 @@ const refreshFable = async ($: EngineInterface) => {
   isAsking = true;
   try {
     const now = await $.clock.now();
-    const kept = keptFable(await $.store.get('fable'));
+    const kept = keptFable(await $.store.get("fable"));
     let percent = kept?.percent ?? null;
     if (kept === null || now - kept.at >= USAGE_EVERY_MS) {
-      await $.store.set('fable', { percent, at: now });
+      await $.store.set("fable", { percent, at: now });
       const asked = await askFable($);
       if (asked !== undefined) {
         percent = asked;
-        await $.store.set('fable', { percent, at: now });
+        await $.store.set("fable", { percent, at: now });
       }
     }
     if ((await read($, fable)) !== percent) await update($, fable, () => percent);
@@ -379,16 +379,16 @@ const refresh = ($: EngineInterface, isBrokenDown = false) => {
 // PNG, which is all the terminal reads from a file). Elsewhere it is the file scaled down by `sips`
 // into a small BMP beside the folder, read back and drawn in half blocks.
 type Tile =
-  | { kind: 'picture'; file: string; columns: number; rows: number }
-  | { kind: 'blocks'; thumb: Thumb };
+  | { kind: "picture"; file: string; columns: number; rows: number }
+  | { kind: "blocks"; thumb: Thumb };
 
 let folder: string | undefined;
 let pictures: Promise<boolean> | undefined;
 const tiles = new Map<number, Promise<Tile | null>>();
 
 const sh = async ($: EngineInterface, script: string, ...args: string[]) => {
-  const ran = await $.process.run(['sh', '-c', script, ...args], { timeoutMs: 5000 });
-  return ran.exitCode === 0 ? ran.stdout.trim() : '';
+  const ran = await $.process.run(["sh", "-c", script, ...args], { timeoutMs: 5000 });
+  return ran.exitCode === 0 ? ran.stdout.trim() : "";
 };
 
 /**
@@ -398,11 +398,11 @@ const sh = async ($: EngineInterface, script: string, ...args: string[]) => {
 const drawsPictures = ($: EngineInterface) =>
   (pictures ??= (async () => {
     try {
-      const forced = await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES');
-      if (forced !== undefined && forced !== '' && forced !== '0') return true;
-      if ((await $.env.get('TMUX')) !== undefined) return false;
-      const program = (await $.env.get('TERM_PROGRAM'))?.toLowerCase();
-      return program === 'ghostty' || program === 'kitty';
+      const forced = await $.env.get("CLAUDE_CODE_FORCE_TERMINAL_IMAGES");
+      if (forced !== undefined && forced !== "" && forced !== "0") return true;
+      if ((await $.env.get("TMUX")) !== undefined) return false;
+      const program = (await $.env.get("TERM_PROGRAM"))?.toLowerCase();
+      return program === "ghostty" || program === "kitty";
     } catch {
       return false;
     }
@@ -418,21 +418,21 @@ const makeTile = async ($: EngineInterface, n: number): Promise<Tile | null> => 
       )) || undefined;
     if (folder === undefined) return null;
     const source = await sh($, 'ls "$0"/images/"$1".* 2>/dev/null | head -1', folder, String(n));
-    if (source === '') return null;
-    const sips = (...args: string[]) => $.process.run(['sips', ...args], { timeoutMs: 10_000 });
+    if (source === "") return null;
+    const sips = (...args: string[]) => $.process.run(["sips", ...args], { timeoutMs: 10_000 });
 
     if (await drawsPictures($)) {
-      const size = (await sips('-g', 'pixelWidth', '-g', 'pixelHeight', source)).stdout;
+      const size = (await sips("-g", "pixelWidth", "-g", "pixelHeight", source)).stdout;
       const width = Number(/pixelWidth: (\d+)/.exec(size)?.[1]);
       const height = Number(/pixelHeight: (\d+)/.exec(size)?.[1]);
       if (!(width > 0 && height > 0)) return null;
       let file = source;
       if (!/\.png$/i.test(source)) {
         file = `${folder}/sidebar-thumb-${n}.png`;
-        await sips('-s', 'format', 'png', source, '--out', file);
+        await sips("-s", "format", "png", source, "--out", file);
       }
       return {
-        kind: 'picture',
+        kind: "picture",
         file,
         ...tileOf(width, height, THUMB_ROWS, THUMB_COLUMNS, CELL_RATIO),
       };
@@ -440,15 +440,15 @@ const makeTile = async ($: EngineInterface, n: number): Promise<Tile | null> => 
 
     const out = `${folder}/sidebar-thumb-${n}.bmp`;
     const scaled = async (...size: string[]) => {
-      await sips(...size, '-s', 'format', 'bmp', source, '--out', out);
-      return thumbOf(fromBase64((await $.fs.read(out, { as: 'bytes' })).base64));
+      await sips(...size, "-s", "format", "bmp", source, "--out", out);
+      return thumbOf(fromBase64((await $.fs.read(out, { as: "bytes" })).base64));
     };
-    const tall = await scaled('--resampleHeight', String(THUMB_ROWS * 2));
+    const tall = await scaled("--resampleHeight", String(THUMB_ROWS * 2));
     const thumb =
       tall !== null && tall.columns > THUMB_COLUMNS
-        ? await scaled('--resampleWidth', String(THUMB_COLUMNS))
+        ? await scaled("--resampleWidth", String(THUMB_COLUMNS))
         : tall;
-    return thumb === null ? null : { kind: 'blocks', thumb };
+    return thumb === null ? null : { kind: "blocks", thumb };
   } catch {
     return null;
   }
@@ -469,7 +469,7 @@ const tileFor = ($: EngineInterface, n: number) => {
 /** The pasted images of a prompt side by side, each over its number. */
 const strip = async (
   $: EngineInterface,
-  { Box, Image, Raster, Text }: ElementTable<'terminal'>,
+  { Box, Image, Raster, Text }: ElementTable<"terminal">,
   numbers: readonly number[],
 ) => {
   const drawn = await Promise.all(numbers.map(async (n) => ({ n, tile: await tileFor($, n) })));
@@ -480,10 +480,10 @@ const strip = async (
         <Box flexDirection="column">
           {tile === null ? (
             <Text color="subtle">no preview</Text>
-          ) : tile.kind === 'picture' ? (
+          ) : tile.kind === "picture" ? (
             <Image
               key={`image-${n}`}
-              source={{ file: tile.file, format: 'png' }}
+              source={{ file: tile.file, format: "png" }}
               columns={tile.columns}
               rows={tile.rows}
               alt={`[Image #${n}]`}
@@ -504,11 +504,11 @@ const strip = async (
 };
 
 /** The person's home folder. */
-let home = '';
+let home = "";
 /** The project's folder, which the row under the prompt names. */
-let rootdir = '';
+let rootdir = "";
 
-let typedDraft = '';
+let typedDraft = "";
 let watching: { cancel: () => void } | undefined;
 
 /** Reads the prompt box for the images its draft names, and tells the band above it when they changed. */
@@ -561,7 +561,7 @@ const measureAgents = async ($: EngineInterface, ids: readonly string[]) => {
         await sh(
           $,
           `grep '"type":"assistant"' "$0" 2>/dev/null | tail -1`,
-          `${file.replace(/\.jsonl$/, '')}/subagents/agent-${id}.jsonl`,
+          `${file.replace(/\.jsonl$/, "")}/subagents/agent-${id}.jsonl`,
         ),
       );
       if (said !== null)
@@ -596,7 +596,7 @@ const watchAgents = ($: EngineInterface) => {
   measuring?.cancel();
   measuring = $.clock.every(AGENTS_EVERY_MS, () => {
     void (async () => {
-      const running = (await read($, agents)).filter((a) => a.status === 'running');
+      const running = (await read($, agents)).filter((a) => a.status === "running");
       await measureAgents(
         $,
         running.map((a) => a.id),
@@ -606,13 +606,13 @@ const watchAgents = ($: EngineInterface) => {
 };
 
 export const register: Register = (on) => {
-  on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'sidebar', description: 'Open the session sidebar' });
+  on("session.start", async ($, e, next) => {
+    await $.command.register({ name: "sidebar", description: "Open the session sidebar" });
     void $.ui.open(OPEN).catch(() => undefined);
     watchDraft($);
     watchAgents($);
     rootdir = await $.session.root().catch(() => e.cwd);
-    home = (await $.env.get('HOME').catch(() => undefined)) ?? '';
+    home = (await $.env.get("HOME").catch(() => undefined)) ?? "";
     const model = await $.session.model();
     await update($, main, (m) => ({ ...m, model }));
     await refresh($, true);
@@ -620,18 +620,18 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  on('command.run', { command: 'sidebar' }, async ($) => {
+  on("command.run", { command: "sidebar" }, async ($) => {
     const opened = await $.ui.open(OPEN);
 
-    return { text: opened.isPlaced ? 'Sidebar opened.' : `Sidebar is waiting: ${opened.reason}` };
+    return { text: opened.isPlaced ? "Sidebar opened." : `Sidebar is waiting: ${opened.reason}` };
   });
 
   // A /clear starts a fresh conversation, and a resume another: its counters, its context, its
   // prompts and its subagents start over with it.
-  on('session.end', async ($, e, next) => {
+  on("session.end", async ($, e, next) => {
     // The process goes on under a new session id, and no session.start fires for it: what was
     // found by the old id (the transcript file, the folder of pasted images) is looked for again.
-    if (e.reason === 'clear' || e.reason === 'resume') {
+    if (e.reason === "clear" || e.reason === "resume") {
       const now = await $.clock.now();
       await update($, main, (m) => ({ ...MAIN, model: m.model, effort: m.effort, mode: m.mode }));
       await update($, usage, (u) => ({ ...u, startedAt: now, tokens: null, percent: null }));
@@ -655,8 +655,8 @@ export const register: Register = (on) => {
   // text, and which part of it is on screen. On the terminal the row is the prompt's text alone in
   // a rounded box in the accent's colour, so a prompt stands out from the replies.
   on(
-    'ui.render',
-    { component: 'UserMessage', props: { origin: { kind: 'composer' } } },
+    "ui.render",
+    { component: "UserMessage", props: { origin: { kind: "composer" } } },
     ($, e, next) => {
       const id = e.requestId;
       const part = e.props.onScreen;
@@ -674,7 +674,7 @@ export const register: Register = (on) => {
           publishing = publishing.then(() => publish($)).catch(() => undefined);
         });
       }
-      if (e.surface !== 'terminal') return next(e);
+      if (e.surface !== "terminal") return next(e);
       const { Box, Text } = $.ui.resolve(e);
 
       return (
@@ -687,8 +687,8 @@ export const register: Register = (on) => {
 
   // The band above the prompt: the prompts waiting for the turn that is running, and the images
   // pasted into the draft before it is sent.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || e.props.hasSurvey) return next(e);
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    if (e.surface !== "terminal" || e.props.hasSurvey) return next(e);
     const pasted = await read($, draft);
     const queued = e.props.isWorking ? (await read($, typed)).filter((t) => t.isQueued) : [];
     if (pasted.length === 0 && queued.length === 0) return next(e);
@@ -711,7 +711,7 @@ export const register: Register = (on) => {
   });
 
   // When a prompt leaves the composer, and whether it has to wait for the turn that is running.
-  on('prompt.submit', { origin: { kind: 'composer' } }, async ($, e, next) => {
+  on("prompt.submit", { origin: { kind: "composer" } }, async ($, e, next) => {
     const text = e.text.trim();
     const isQueued = e.turnId !== undefined;
     const entry = { text, at: await $.clock.now(), isQueued };
@@ -724,7 +724,7 @@ export const register: Register = (on) => {
       ].slice(-KEPT_TYPED),
     );
     const entered = await next(e);
-    if ('drop' in entered)
+    if ("drop" in entered)
       await update($, typed, (list) => list.filter((t) => t.text !== text || t.at !== entry.at));
 
     return entered;
@@ -732,15 +732,15 @@ export const register: Register = (on) => {
 
   // The conversation takes a prompt in, as a turn's first row or handed to the turn that is running:
   // the prompt no longer waits.
-  on('session.append', async ($, e, next) => {
+  on("session.append", async ($, e, next) => {
     const { message } = e;
-    const isPrompt = e.door === 'prompt' && message.type === 'user' && message.isMeta !== true;
+    const isPrompt = e.door === "prompt" && message.type === "user" && message.isMeta !== true;
     const isHandedIn =
-      (message.type === 'attachment' && message.name === 'queued_command') || e.door === 'command';
+      (message.type === "attachment" && message.name === "queued_command") || e.door === "command";
     if (e.agentId !== undefined || !(isPrompt || isHandedIn)) return next(e);
     const body = message.content
-      .map((block) => (typeof block.text === 'string' ? block.text : ''))
-      .join('\n')
+      .map((block) => (typeof block.text === "string" ? block.text : ""))
+      .join("\n")
       .trim();
     const waiting = await read($, typed);
     // The row is the prompt as typed, or wraps it in the engine's framing where it is handed to a
@@ -759,7 +759,7 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  on('classic.UserPromptSubmit', async ($, e, next) => {
+  on("classic.UserPromptSubmit", async ($, e, next) => {
     const mode = e.permission_mode;
     if (mode !== undefined && mode !== (await read($, main)).mode)
       await update($, main, (m) => ({ ...m, mode }));
@@ -767,15 +767,15 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  on('session.measure', async ($, e, next) => {
+  on("session.measure", async ($, e, next) => {
     await update($, usage, (u) => ({ ...u, ...usageOf(e) }));
     // A limit of the account moved a point: the Fable one may have too.
-    if (e.changed.includes('rateLimits')) scheduleFable($);
+    if (e.changed.includes("rateLimits")) scheduleFable($);
 
     return next(e);
   });
 
-  on('turn.start', async ($, e, next) => {
+  on("turn.start", async ($, e, next) => {
     const id = e.agentId;
     if (id === undefined) {
       const now = await $.clock.now();
@@ -784,7 +784,7 @@ export const register: Register = (on) => {
     } else {
       // A finished agent that was sent a message runs again.
       await patchAgent($, id, (a) =>
-        a.status === 'running' ? a : { ...a, status: 'running', endedAt: null },
+        a.status === "running" ? a : { ...a, status: "running", endedAt: null },
       );
     }
 
@@ -795,9 +795,9 @@ export const register: Register = (on) => {
   // A subagent's requests are not all heard here (not those of one started while a response of the
   // main loop was still arriving), so the pane takes nothing from them: a subagent's effort and
   // context are read off its transcript (`measureAgents`).
-  on('turn.step', async function* ($, e, next) {
+  on("turn.step", async function* ($, e, next) {
     if (e.agentId !== undefined) return yield* next(e);
-    const effort = e.effort === undefined ? '' : String(e.effort);
+    const effort = e.effort === undefined ? "" : String(e.effort);
     await update($, main, (m) => ({ ...m, model: e.model, effort }));
     const sentAt = await $.clock.now();
     const result = yield* next(e);
@@ -821,14 +821,14 @@ export const register: Register = (on) => {
     return result;
   });
 
-  on('tool.call', async ($, e, next) => {
+  on("tool.call", async ($, e, next) => {
     const ran = await next(e);
     if (WRITES.has(String(e.tool))) later($, () => refreshChanges($));
 
     return ran;
   });
 
-  on('agent.spawn', async ($, e, next) => {
+  on("agent.spawn", async ($, e, next) => {
     const started = await next(e);
     const id = started.agentId;
     if (started.deny !== undefined || id === undefined) return started;
@@ -843,14 +843,14 @@ export const register: Register = (on) => {
     // A resumed agent keeps its card, and so its start on the timeline.
     await update($, agents, (list) =>
       list.some((a) => a.id === id)
-        ? list.map((a) => (a.id === id ? { ...a, status: 'running' as const, endedAt: null } : a))
+        ? list.map((a) => (a.id === id ? { ...a, status: "running" as const, endedAt: null } : a))
         : [...list, card].slice(-KEPT),
     );
 
     return started;
   });
 
-  on('turn.complete', async ($, e, next) => {
+  on("turn.complete", async ($, e, next) => {
     const id = e.agentId;
     if (id === undefined) {
       await update($, main, (m) => ({ ...m, turnStartedAt: null }));
@@ -858,7 +858,7 @@ export const register: Register = (on) => {
     } else {
       const now = await $.clock.now();
       const status: Status =
-        e.reason === 'answer' ? 'done' : e.reason === 'aborted' ? 'stopped' : 'failed';
+        e.reason === "answer" ? "done" : e.reason === "aborted" ? "stopped" : "failed";
       // The run's own account names the model that answered, where it differs from the one it was started on.
       await patchAgent($, id, (a) => ({
         ...a,
@@ -876,38 +876,38 @@ export const register: Register = (on) => {
   // Under the prompt, in place of Claude Code's own hints, one row: the model with who serves it
   // and the effort, then on the terminal the project's folder with its branch and how full the
   // context window is.
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+  on("ui.render", { component: "PromptHint" }, async ($, e, next) => {
     const { Text } = $.ui.resolve(e);
     const m = await read($, main);
     // Claude Code's own pill at the row's start names every mode but the default one (as after a
     // shift+tab, before any prompt has reported it): only that one is left for this row to say.
     const now = modeIn(e.props.hint) ?? m.mode;
-    const mode = now === 'default' ? modeLabel(now) : '';
+    const mode = now === "default" ? modeLabel(now) : "";
     const model = prettyModel(m.model);
     const [here, u] = await Promise.all([read($, local), read($, usage)]);
-    const isTold = e.surface === 'terminal' && rootdir !== '' && model !== '';
+    const isTold = e.surface === "terminal" && rootdir !== "" && model !== "";
     const filled =
       u.tokens === null
-        ? ''
-        : `${fmtTokens(u.tokens)}${u.percent === null ? '' : ` (${fmtPercent(u.percent)})`}`;
+        ? ""
+        : `${fmtTokens(u.tokens)}${u.percent === null ? "" : ` (${fmtPercent(u.percent)})`}`;
     const parts = [
       {
         text: `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`,
         color: FRAME,
         isBold: true,
-        lead: ' · ',
+        lead: " · ",
       },
-      { text: model, color: 'text', isBold: false, lead: ' · ' },
-      { text: model === '' ? '' : 'Anthropic', color: MUTED, isBold: false, lead: ' ' },
-      { text: m.effort, color: 'warning', isBold: true, lead: ' · ' },
+      { text: model, color: "text", isBold: false, lead: " · " },
+      { text: model === "" ? "" : "Anthropic", color: MUTED, isBold: false, lead: " " },
+      { text: m.effort, color: "warning", isBold: true, lead: " · " },
       {
-        text: isTold ? `${tilde(rootdir, home)}${here.branch === '' ? '' : `:${here.branch}`}` : '',
+        text: isTold ? `${tilde(rootdir, home)}${here.branch === "" ? "" : `:${here.branch}`}` : "",
         color: MUTED,
         isBold: false,
-        lead: ' · ',
+        lead: " · ",
       },
-      { text: isTold ? filled : '', color: MUTED, isBold: false, lead: ' · ' },
-    ].filter((part) => part.text !== '');
+      { text: isTold ? filled : "", color: MUTED, isBold: false, lead: " · " },
+    ].filter((part) => part.text !== "");
     if (parts.length === 0) return next(e);
 
     return (
@@ -922,13 +922,13 @@ export const register: Register = (on) => {
     );
   });
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+  on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const els = $.ui.resolve(e);
     const { Box, Text, Button } = els;
     // A clock that ticks by itself where the surface runs surface modules (the terminal, the desktop).
     // VS Code and the mobile app may list `Client` but draw nothing for one, so there the clock is a
     // reading the pane draws again every second.
-    const isLive = 'Client' in els && (e.surface === 'terminal' || e.surface === 'desktop');
+    const isLive = "Client" in els && (e.surface === "terminal" || e.surface === "desktop");
     const [
       m,
       u,
@@ -977,7 +977,7 @@ export const register: Register = (on) => {
         </Box>
       );
 
-    const say = (value: string, color = 'text') => (
+    const say = (value: string, color = "text") => (
       <Text color={color} wrap="truncate">
         {value}
       </Text>
@@ -1013,7 +1013,7 @@ export const register: Register = (on) => {
         <Box key={`${key}-chip`}>
           <Button key={key} plain onPress={onPress}>
             <Text bold backgroundColor="bashBorder" color="inverseText" hover={HOVER}>
-              {` ${isOpened ? '▼' : '▶'} ${label} `}
+              {` ${isOpened ? "▼" : "▶"} ${label} `}
             </Text>
           </Button>
         </Box>
@@ -1026,12 +1026,12 @@ export const register: Register = (on) => {
     const names = [m.effort, m.mode].filter(Boolean).map((name) => ` · ${name}`);
     const title = (
       <Text wrap="truncate">
-        <Text bold>{here.project || '—'}</Text>
-        {here.branch === '' ? null : <Text color="inactive">{' on '}</Text>}
-        {here.branch === '' ? null : (
+        <Text bold>{here.project || "—"}</Text>
+        {here.branch === "" ? null : <Text color="inactive">{" on "}</Text>}
+        {here.branch === "" ? null : (
           <Text color="suggestion">{`${BRANCH_ICON} ${here.branch}`}</Text>
         )}
-        {here.worktree === '' ? null : (
+        {here.worktree === "" ? null : (
           <Text color="inactive">{` · worktree ${here.worktree}`}</Text>
         )}
       </Text>
@@ -1040,16 +1040,16 @@ export const register: Register = (on) => {
       <Box justifyContent="space-between" columnGap={1}>
         <Text wrap="truncate">
           <Text bold color="claude">
-            {prettyModel(m.model) || 'session'}
+            {prettyModel(m.model) || "session"}
           </Text>
-          <Text color="inactive">{names.join('')}</Text>
+          <Text color="inactive">{names.join("")}</Text>
         </Text>
         {m.turnStartedAt === null ? (
           <Text color="inactive">idle</Text>
         ) : (
           <Box columnGap={1} flexShrink={0}>
             <Text color="suggestion">◐</Text>
-            {clock('turn', m.turnStartedAt, 'suggestion')}
+            {clock("turn", m.turnStartedAt, "suggestion")}
           </Box>
         )}
       </Box>
@@ -1069,7 +1069,7 @@ export const register: Register = (on) => {
         ? null
         : Math.round((parts.compactAt / u.window) * 100);
     // The figures are the accent's colour until the window fills: orange past 65%, red past 85%.
-    const fullness = alarm(u.percent ?? 0) ?? 'bashBorder';
+    const fullness = alarm(u.percent ?? 0) ?? "bashBorder";
     const toggleContext = async () => {
       // Opened, the breakdown is read again: it is only as fresh as the last turn's end.
       if (await update($, isContextOpen, (open) => !open)) await refreshUsage($, true);
@@ -1077,34 +1077,34 @@ export const register: Register = (on) => {
     const context = (
       <Box flexDirection="column">
         {header(
-          'context',
-          'Context',
+          "context",
+          "Context",
           isOpen,
           toggleContext,
-          <Text color="inactive">{here.version === '' ? '' : `v${here.version}`}</Text>,
+          <Text color="inactive">{here.version === "" ? "" : `v${here.version}`}</Text>,
         )}
         {/* Opened, a section keeps a row of space under its header. */}
         <Box justifyContent="space-between" marginTop={isOpen ? 1 : 0}>
           <Text>
             <Text bold color={fullness}>
-              {u.percent === null ? '—' : `${u.percent}%`}
+              {u.percent === null ? "—" : `${u.percent}%`}
             </Text>
-            <Text color={fullness}>{compactAt === null ? '' : ` / ${compactAt}%`}</Text>
+            <Text color={fullness}>{compactAt === null ? "" : ` / ${compactAt}%`}</Text>
           </Text>
           <Text
             color={fullness}
-          >{`${u.tokens === null ? '—' : fmtTokens(u.tokens)} / ${fmtTokens(u.window)}`}</Text>
+          >{`${u.tokens === null ? "—" : fmtTokens(u.tokens)} / ${fmtTokens(u.window)}`}</Text>
         </Box>
         <Text>
           {used > 0 ? (
             parts.categories.map((_, i) => (
-              <Text color={categoryColor(i)}>{'█'.repeat(cells[i] ?? 0)}</Text>
+              <Text color={categoryColor(i)}>{"█".repeat(cells[i] ?? 0)}</Text>
             ))
           ) : (
             // Until the window has been broken down, what is used is one part.
-            <Text color={fullness}>{'█'.repeat(fill)}</Text>
+            <Text color={fullness}>{"█".repeat(fill)}</Text>
           )}
-          <Text color="subtle">{'░'.repeat(W - fill)}</Text>
+          <Text color="subtle">{"░".repeat(W - fill)}</Text>
         </Text>
         {isOpen && used === 0 ? <Text color="subtle">no breakdown yet</Text> : null}
         {isOpen
@@ -1127,35 +1127,35 @@ export const register: Register = (on) => {
     const lastHit = m.last === null ? null : hitRate(m.last);
     const averageHit = hitRate(m.total);
     const rate = tokenRate(m.total, m.requestMs);
-    const week = u.limits.find((l) => l.kind === 'seven_day');
+    const week = u.limits.find((l) => l.kind === "seven_day");
     const figures: [string, RenderChildren][] = [
-      ['Duration', u.startedAt > 0 ? clock('duration', u.startedAt, 'text') : say('—')],
-      ['Cost', say(u.costUsd === null ? '—' : fmtUsd(u.costUsd))],
+      ["Duration", u.startedAt > 0 ? clock("duration", u.startedAt, "text") : say("—")],
+      ["Cost", say(u.costUsd === null ? "—" : fmtUsd(u.costUsd))],
       // The last request's share of input served from the prompt cache, and the share over every request.
       [
-        'Cache',
+        "Cache",
         say(
           lastHit === null
-            ? '—'
-            : `${lastHit}% hit${averageHit === null ? '' : ` (${averageHit}% avg)`}`,
+            ? "—"
+            : `${lastHit}% hit${averageHit === null ? "" : ` (${averageHit}% avg)`}`,
         ),
       ],
-      ['Turns', say(String(turns))],
+      ["Turns", say(String(turns))],
       [
-        'Changes',
-        say(here.changes === null ? '—' : `+${here.changes.added},-${here.changes.removed}`),
+        "Changes",
+        say(here.changes === null ? "—" : `+${here.changes.added},-${here.changes.removed}`),
       ],
-      ['t/s', say(rate === null ? '—' : fmtRate(rate))],
+      ["t/s", say(rate === null ? "—" : fmtRate(rate))],
       [
-        '7d limit',
+        "7d limit",
         week === undefined
-          ? say('—')
+          ? say("—")
           : say(
-              `${fmtPercent(week.percent)}${week.resetsAt === null ? '' : ` · resets in ${fmtLeft(week.resetsAt - now)}`}`,
+              `${fmtPercent(week.percent)}${week.resetsAt === null ? "" : ` · resets in ${fmtLeft(week.resetsAt - now)}`}`,
               level(week.percent),
             ),
       ],
-      ['Fable Limit', fableUsed === null ? say('—') : say(fmtPercent(fableUsed), level(fableUsed))],
+      ["Fable Limit", fableUsed === null ? say("—") : say(fmtPercent(fableUsed), level(fableUsed))],
     ];
     const isWide = W >= 56;
     const column = (side: 0 | 1, labelW: number) =>
@@ -1177,14 +1177,14 @@ export const register: Register = (on) => {
         {sb === null
           ? null
           : field(
-              'Sandbox',
+              "Sandbox",
               sb.isEnabled ? (
                 <Text wrap="truncate">
                   <Text color="success">on</Text>
-                  {` · bash ${sb.autoAllowBash ? 'auto-allowed' : 'asks'} · escape hatch ${sb.allowUnsandboxed ? 'on' : 'off'}`}
+                  {` · bash ${sb.autoAllowBash ? "auto-allowed" : "asks"} · escape hatch ${sb.allowUnsandboxed ? "on" : "off"}`}
                 </Text>
               ) : (
-                say('off', 'warning')
+                say("off", "warning")
               ),
               isWide ? LEFT_LABEL : RIGHT_LABEL,
             )}
@@ -1200,7 +1200,7 @@ export const register: Register = (on) => {
       ? windowOf(track.prompts.length, Math.max(0, readAt), MAX_PROMPTS)
       : [Math.max(0, readAt), readAt + 1];
     const jump = (id: string) => async () => {
-      const went = await $.ui.scroll({ to: { requestId: id }, block: 'start' });
+      const went = await $.ui.scroll({ to: { requestId: id }, block: "start" });
       if (went.deny !== undefined) $.ui.toast(`sidebar: ${went.deny}`);
     };
     const promptRow = (p: Prompt) => (
@@ -1208,11 +1208,11 @@ export const register: Register = (on) => {
       <Box key={`prompt-${p.id}-row`}>
         <Button key={`prompt-${p.id}`} plain onPress={jump(p.id)}>
           <Text
-            color={p.id === track.reading ? 'text' : 'inactive'}
+            color={p.id === track.reading ? "text" : "inactive"}
             bold={p.id === track.reading}
             hover={HOVER}
           >
-            {`${p.id === track.reading ? '━' : '─'} ${shorten(clean(p.text), Math.max(4, W - 2))}`}
+            {`${p.id === track.reading ? "━" : "─"} ${shorten(clean(p.text), Math.max(4, W - 2))}`}
           </Text>
         </Button>
       </Box>
@@ -1222,8 +1222,8 @@ export const register: Register = (on) => {
     const prompts = (
       <Box flexDirection="column">
         {header(
-          'prompts',
-          'Prompts',
+          "prompts",
+          "Prompts",
           isRailed,
           () => update($, isRailOpen, (open) => !open),
           <Text color="inactive">{String(track.prompts.length)}</Text>,
@@ -1246,8 +1246,8 @@ export const register: Register = (on) => {
       servers.length === 0 ? null : (
         <Box flexDirection="column">
           {header(
-            'mcp',
-            'MCP',
+            "mcp",
+            "MCP",
             isMcpListed,
             () => update($, isMcpOpen, (open) => !open),
             <Text color="inactive">{String(servers.length)}</Text>,
@@ -1256,10 +1256,10 @@ export const register: Register = (on) => {
             {(isMcpListed ? servers : []).map((server) => (
               <Box justifyContent="space-between" columnGap={1}>
                 <Text wrap="truncate">
-                  <Text color="success">{'• '}</Text>
+                  <Text color="success">{"• "}</Text>
                   {server.name}
                 </Text>
-                <Text color="inactive">{`${server.tools} ${server.tools === 1 ? 'tool' : 'tools'}`}</Text>
+                <Text color="inactive">{`${server.tools} ${server.tools === 1 ? "tool" : "tools"}`}</Text>
               </Box>
             ))}
           </Box>
@@ -1287,8 +1287,8 @@ export const register: Register = (on) => {
     const subagents = (
       <Box flexDirection="column">
         {header(
-          'subagents',
-          'Subagents',
+          "subagents",
+          "Subagents",
           isListed,
           () => update($, isAgentsOpen, (open) => !open),
           viewed === undefined ? null : (
@@ -1298,9 +1298,9 @@ export const register: Register = (on) => {
         <Box marginTop={isListed ? 1 : 0}>
           <Text>
             <Text color={TONE.running}>{`● ${counts.run} run`}</Text>
-            <Text color="subtle">{' · '}</Text>
+            <Text color="subtle">{" · "}</Text>
             <Text color={TONE.done}>{`✓ ${counts.done} done`}</Text>
-            <Text color="subtle">{' · '}</Text>
+            <Text color="subtle">{" · "}</Text>
             <Text color={TONE.failed}>{`✕ ${counts.err} errors`}</Text>
           </Text>
         </Box>
@@ -1314,7 +1314,7 @@ export const register: Register = (on) => {
             <Box flexDirection="column">
               <Box columnGap={1}>
                 <Text color={TONE[a.status]} bold={viewed === a.id}>
-                  {viewed === a.id ? '▶' : GLYPH[a.status]}
+                  {viewed === a.id ? "▶" : GLYPH[a.status]}
                 </Text>
                 <Box width={labelW} flexShrink={0}>
                   <Button
@@ -1327,14 +1327,14 @@ export const register: Register = (on) => {
                 </Box>
                 <Box flexShrink={0}>
                   <Text>
-                    <Text color="subtle">{'·'.repeat(lane?.before ?? 0)}</Text>
-                    <Text color={TONE[a.status]}>{'━'.repeat(lane?.bar ?? 1)}</Text>
-                    <Text color="subtle">{'·'.repeat(lane?.after ?? 0)}</Text>
+                    <Text color="subtle">{"·".repeat(lane?.before ?? 0)}</Text>
+                    <Text color={TONE[a.status]}>{"━".repeat(lane?.bar ?? 1)}</Text>
+                    <Text color="subtle">{"·".repeat(lane?.after ?? 0)}</Text>
                   </Text>
                 </Box>
                 <Box width={CLOCK} flexShrink={0} justifyContent="flex-end">
                   {a.endedAt === null ? (
-                    clock(`lane-clock-${a.id}`, a.spawnedAt, 'inactive')
+                    clock(`lane-clock-${a.id}`, a.spawnedAt, "inactive")
                   ) : (
                     <Text color="inactive">{fmtClock(a.endedAt - a.spawnedAt)}</Text>
                   )}
@@ -1343,8 +1343,8 @@ export const register: Register = (on) => {
               {/* Under the name, past the glyph and the lane's number. */}
               <Box paddingLeft={5} justifyContent="space-between" columnGap={1}>
                 {say(
-                  [agentType(a.type), prettyModel(a.model), a.effort].filter(Boolean).join(' · '),
-                  'inactive',
+                  [agentType(a.type), prettyModel(a.model), a.effort].filter(Boolean).join(" · "),
+                  "inactive",
                 )}
                 {a.context === null ? null : (
                   <Box flexShrink={0}>

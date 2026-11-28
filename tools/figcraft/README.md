@@ -21,15 +21,15 @@ nested tree and expands it into FigCraft commands itself.
 
 ## Commands
 
-| Command | What it does                                                                         |
-| ------- | ------------------------------------------------------------------------------------ |
-| `use`   | The checkout to work on and its copy; `--prepare` gives a branch copy its id range    |
-| `find`  | Layers by name, type or text; or names of variables, styles, components and pages    |
-| `read`  | One or more layers: an outline, or only the fields you name                          |
-| `build` | Creates layers from a nested tree in one all-or-nothing step, then saves             |
-| `run`   | Raw FigCraft commands, for edits `build` cannot express                              |
-| `shot`  | Exports layers to PNG files under `$TMPDIR/figkit/shots` and returns the paths        |
-| `help`  | Parameters of a FigCraft command, or the commands for a topic                         |
+| Command | What it does                                                                       |
+| ------- | ---------------------------------------------------------------------------------- |
+| `use`   | The checkout to work on and its copy; `--prepare` gives a branch copy its id range |
+| `find`  | Layers by name, type or text; or names of variables, styles, components and pages  |
+| `read`  | One or more layers: an outline, or only the fields you name                        |
+| `build` | Creates layers from a nested tree in one all-or-nothing step, then saves           |
+| `run`   | Raw FigCraft commands, for edits `build` cannot express                            |
+| `shot`  | Exports layers to PNG files under `$TMPDIR/figkit/shots` and returns the paths     |
+| `help`  | Parameters of a FigCraft command, or the commands for a topic                      |
 
 `figkit check` and `figkit merge` are shell commands only: `check` exits 1 when the checkout's
 copy must not be committed (see [Branch copies](#branch-copies)), and `merge` brings the design of
@@ -90,8 +90,18 @@ component set's name).
     "radius": "radius/card",
     "w": 360,
     "children": [
-      { "text": "Envelope balance", "style": "Docs/Heading", "fill": "color/text/primary", "as": "title" },
-      { "text": "What is left to spend.", "style": "Docs/Body", "fill": "color/text/secondary", "w": "fill" },
+      {
+        "text": "Envelope balance",
+        "style": "Docs/Heading",
+        "fill": "color/text/primary",
+        "as": "title"
+      },
+      {
+        "text": "What is left to spend.",
+        "style": "Docs/Body",
+        "fill": "color/text/secondary",
+        "w": "fill"
+      },
       { "instance": "Icon/wallet-01", "mode": { "Icon size": "16" } }
     ]
   }
@@ -125,8 +135,14 @@ Components are built in the same step as their layers:
   "pad": 40,
   "properties": [{ "name": "Show Icon?", "type": "boolean", "layer": "Icon", "default": true }],
   "children": [
-    { "frame": "Tone=Neutral", "children": [{ "shape": "rectangle", "name": "Icon", "w": 16, "h": 16 }] },
-    { "frame": "Tone=Positive", "children": [{ "shape": "rectangle", "name": "Icon", "w": 16, "h": 16 }] }
+    {
+      "frame": "Tone=Neutral",
+      "children": [{ "shape": "rectangle", "name": "Icon", "w": 16, "h": 16 }]
+    },
+    {
+      "frame": "Tone=Positive",
+      "children": [{ "shape": "rectangle", "name": "Icon", "w": 16, "h": 16 }]
+    }
   ]
 }
 ```
@@ -162,7 +178,11 @@ A command can take `where` in place of `ids`, so a change to every layer of a ki
 that looks the ids up first:
 
 ```json
-{ "command": "node.set", "where": { "root": 42, "name": "Amount", "type": "TEXT" }, "params": { "visible": false } }
+{
+  "command": "node.set",
+  "where": { "root": 42, "name": "Amount", "type": "TEXT" },
+  "params": { "visible": false }
+}
 ```
 
 `root` is a layer id or a list of ids (`page` works in its place). `inside` narrows the search to
@@ -425,6 +445,7 @@ yours.
    "groups": [{"page", "frame": {"id", "name"}, "layers": [{"id", "name", "type", "reason"}]}],
    "restored": [{"style", "layers": [ids]}]}
   ```
+
 - **Receipt.** When Git cannot merge the file it keeps ours in the working tree, and a file staged
   as one side is not in the staged diff, so nothing would object to a merge that kept one side.
   After it writes the working file (and for the fast path from `main`), `figkit merge` writes

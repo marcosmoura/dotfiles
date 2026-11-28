@@ -8,10 +8,6 @@
     "narugit/tap",
     "nextdns/tap"
   ],
-  "trustedcasks": [
-    "abue-ammar/tinycast/tinycast"
-  ],
-  "trustedformulae": [
-    "felixkratz/formulae/borders"
-  ]
+  "trustedcasks": ["abue-ammar/tinycast/tinycast"],
+  "trustedformulae": ["felixkratz/formulae/borders"]
 }

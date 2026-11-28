@@ -316,7 +316,10 @@ describe("loadProfiles", () => {
 
   test("extendGlobal merges the global profiles", () => {
     const files = {
-      [LOCAL]: file({ openai: { agents: { reviewer: { model: "openai/y" } } } }, { extendGlobal: true }),
+      [LOCAL]: file(
+        { openai: { agents: { reviewer: { model: "openai/y" } } } },
+        { extendGlobal: true },
+      ),
       [GLOBAL]: globalText,
     };
     const profiles = loadProfiles(res(files), reader(files));

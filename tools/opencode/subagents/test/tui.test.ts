@@ -24,9 +24,17 @@ interface Session {
   time: { created: number; updated: number; busy?: number; idle?: number };
 }
 
-const tokens = (input: number) => ({ input, output: 0, reasoning: 0, cache: { read: 0, write: 0 } });
+const tokens = (input: number) => ({
+  input,
+  output: 0,
+  reasoning: 0,
+  cache: { read: 0, write: 0 },
+});
 
-function makeHost(sessions: Session[], options: { running?: string[]; messages?: Record<string, unknown[]> } = {}) {
+function makeHost(
+  sessions: Session[],
+  options: { running?: string[]; messages?: Record<string, unknown[]> } = {},
+) {
   const byID = new Map(sessions.map((s) => [s.id, s]));
   const calls = {
     sync: [] as Array<[string, unknown]>,
@@ -83,8 +91,16 @@ function makeHost(sessions: Session[], options: { running?: string[]; messages?:
       },
       location: {
         model: {
-          sync: async ({ directory }: { directory: string }) => void calls.modelSync.push(directory),
-          list: () => [{ providerID: "anthropic", id: "haiku", modelID: "claude-haiku-5-5", name: "Claude Haiku 5.5" }],
+          sync: async ({ directory }: { directory: string }) =>
+            void calls.modelSync.push(directory),
+          list: () => [
+            {
+              providerID: "anthropic",
+              id: "haiku",
+              modelID: "claude-haiku-5-5",
+              name: "Claude Haiku 5.5",
+            },
+          ],
         },
       },
     },
@@ -125,7 +141,11 @@ afterEach(() => {
 
 const lines = (frame: string) => frame.split("\n").map((line) => line.trimEnd());
 
-const ROOT: Session = { id: "root", location: { directory: "/repo" }, time: { created: 0, updated: 0 } };
+const ROOT: Session = {
+  id: "root",
+  location: { directory: "/repo" },
+  time: { created: 0, updated: 0 },
+};
 
 describe("server entry", () => {
   test("is a no-op plugin", () => {
@@ -208,7 +228,16 @@ describe("subagents sidebar", () => {
     const start = 1_800_000_000_000;
     setSystemTime(start + 65_000);
     const host = makeHost(
-      [ROOT, { id: "a", parentID: "root", title: "Work", location: ROOT.location, time: { created: start, updated: start } }],
+      [
+        ROOT,
+        {
+          id: "a",
+          parentID: "root",
+          title: "Work",
+          location: ROOT.location,
+          time: { created: start, updated: start },
+        },
+      ],
       { running: ["a"] },
     );
     const setup = await host.mount("root");
@@ -219,7 +248,9 @@ describe("subagents sidebar", () => {
   });
 
   test("opened on a subagent, loads its parent instead of its children", async () => {
-    const host = makeHost([{ id: "child", parentID: "root", location: ROOT.location, time: { created: 0, updated: 0 } }]);
+    const host = makeHost([
+      { id: "child", parentID: "root", location: ROOT.location, time: { created: 0, updated: 0 } },
+    ]);
     await host.mount("child");
     expect(host.calls.sync).toEqual([["root", undefined]]);
   });

@@ -1,4 +1,4 @@
-import type { Command } from './engine';
+import type { Command } from "./engine";
 
 /**
  * FigCraft recomputes the whole document after every change to a variable's definition: about
@@ -39,22 +39,22 @@ export type Merged = {
 };
 
 const RESOLVED_TYPES: Record<string, string> = {
-  number: 'FLOAT',
-  string: 'STRING',
-  boolean: 'BOOLEAN',
+  number: "FLOAT",
+  string: "STRING",
+  boolean: "BOOLEAN",
 };
 
-const JS_TYPES: Record<string, string> = { FLOAT: 'number', STRING: 'string', BOOLEAN: 'boolean' };
+const JS_TYPES: Record<string, string> = { FLOAT: "number", STRING: "string", BOOLEAN: "boolean" };
 
-const CREATE_KEYS = new Set(['collection', 'name', 'type', 'value', 'values', 'description']);
-const SET_KEYS = new Set(['variable', 'mode', 'value']);
+const CREATE_KEYS = new Set(["collection", "name", "type", "value", "values", "description"]);
+const SET_KEYS = new Set(["variable", "mode", "value"]);
 
 /** Variable commands that leave every variable's name, modes and values alone. */
-const HARMLESS = new Set(['variable.bind', 'variable.setMode', 'variable.list', 'variable.export']);
+const HARMLESS = new Set(["variable.bind", "variable.setMode", "variable.list", "variable.export"]);
 
 /** Whether a command changes a variable's definition, which makes FigCraft recompute the file. */
 export function changesVariables(command: string): boolean {
-  return command.startsWith('variable.') && !HARMLESS.has(command);
+  return command.startsWith("variable.") && !HARMLESS.has(command);
 }
 
 /** Whether a batch has enough plain creates and sets for a merge to save anything. */
@@ -65,11 +65,11 @@ export function worthMerging(commands: Command[]): boolean {
 function looksPlain(entry: Command): boolean {
   const params = entry.params ?? {};
 
-  if (entry.command === 'variable.create') {
+  if (entry.command === "variable.create") {
     return entry.as === undefined && Object.keys(params).every((key) => CREATE_KEYS.has(key));
   }
 
-  return entry.command === 'variable.set' && Object.keys(params).every((key) => SET_KEYS.has(key));
+  return entry.command === "variable.set" && Object.keys(params).every((key) => SET_KEYS.has(key));
 }
 
 export function parseSnapshot(text: string): VariableSnapshot | null {
@@ -106,8 +106,7 @@ export function mergeVariableCommands(commands: Command[], snapshot: VariableSna
   // Each original command's fate: kept as written, or folded into a group's import.
   const groupOf: (number | null)[] = commands.map(() => null);
   // `touched` holds each variable as the group's last command left it, keyed by id.
-  const groups: { first: number; members: number[]; touched: Map<string, ExportedVariable> }[] =
-    [];
+  const groups: { first: number; members: number[]; touched: Map<string, ExportedVariable> }[] = [];
   let open: (typeof groups)[number] | null = null;
   let created = 0;
 
@@ -125,12 +124,12 @@ export function mergeVariableCommands(commands: Command[], snapshot: VariableSna
   for (const [index, entry] of commands.entries()) {
     const params = entry.params ?? {};
 
-    if (entry.command === 'variable.create' && looksPlain(entry)) {
+    if (entry.command === "variable.create" && looksPlain(entry)) {
       const collection = collections.get(String(params.collection));
       const resolvedType = RESOLVED_TYPES[String(params.type)];
       const name = params.name;
 
-      if (!collection || !resolvedType || typeof name !== 'string' || variables.has(name)) {
+      if (!collection || !resolvedType || typeof name !== "string" || variables.has(name)) {
         break;
       }
 
@@ -148,12 +147,12 @@ export function mergeVariableCommands(commands: Command[], snapshot: VariableSna
         resolvedType,
         variableCollectionId: collection.id,
         valuesByMode,
-        ...(typeof params.description === 'string' ? { description: params.description } : {}),
+        ...(typeof params.description === "string" ? { description: params.description } : {}),
       };
 
       variables.set(name, variable);
       fold(index, variable);
-    } else if (entry.command === 'variable.set' && looksPlain(entry)) {
+    } else if (entry.command === "variable.set" && looksPlain(entry)) {
       const variable = variables.get(String(params.variable));
       const collection = variable && collectionById.get(variable.variableCollectionId);
       const mode = collection && modeId(collection, params.mode);
@@ -164,14 +163,14 @@ export function mergeVariableCommands(commands: Command[], snapshot: VariableSna
 
       variable.valuesByMode[mode] = params.value;
       fold(index, variable);
-    } else if (entry.command === 'variable.update') {
+    } else if (entry.command === "variable.update") {
       const variable = variables.get(String(params.variable));
 
       if (!variable) {
         break;
       }
 
-      if (typeof params.name === 'string') {
+      if (typeof params.name === "string") {
         if (variables.has(params.name)) {
           break;
         }
@@ -205,7 +204,7 @@ export function mergeVariableCommands(commands: Command[], snapshot: VariableSna
     if (index === group.first) {
       importAt.set(group.first, merged.length);
       merged.push({
-        command: 'variable.import',
+        command: "variable.import",
         params: { variables: importPayload(group.touched, collectionById) },
       });
     }
@@ -235,7 +234,7 @@ function createValues(
     return values;
   }
 
-  if (params.value !== undefined || !params.values || typeof params.values !== 'object') {
+  if (params.value !== undefined || !params.values || typeof params.values !== "object") {
     return null;
   }
 

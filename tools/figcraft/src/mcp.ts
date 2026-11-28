@@ -1,17 +1,17 @@
-import { appendFile, mkdir } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { appendFile, mkdir } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 
-import { createContext } from './context';
-import { log } from './logger';
-import type { Context } from './ops';
-import { gitCommonDir, resolveProject } from './project';
-import { findTool, render, TOOLS } from './tools';
+import { createContext } from "./context";
+import { log } from "./logger";
+import type { Context } from "./ops";
+import { gitCommonDir, resolveProject } from "./project";
+import { findTool, render, TOOLS } from "./tools";
 
 type Request = { jsonrpc?: string; id?: string | number; method?: string; params?: unknown };
 
-const PROTOCOL_VERSION = '2024-11-05';
+const PROTOCOL_VERSION = "2024-11-05";
 
-export const USE_FIRST = 'call use with the absolute path of the checkout you were given';
+export const USE_FIRST = "call use with the absolute path of the checkout you were given";
 
 /**
  * A minimal MCP server over stdio. The context is created on the first tool call, so starting the
@@ -27,7 +27,7 @@ export async function serve(options: { live: boolean }): Promise<number> {
 
   /** Sets the session's checkout, closing the open one when it is another. */
   const choose = async (checkout: unknown): Promise<void> => {
-    if (typeof checkout !== 'string' || !isAbsolute(checkout)) {
+    if (typeof checkout !== "string" || !isAbsolute(checkout)) {
       throw new Error(`${USE_FIRST}: "checkout" must be an absolute path`);
     }
 
@@ -61,20 +61,20 @@ export async function serve(options: { live: boolean }): Promise<number> {
 
   const handle = async (request: Request): Promise<unknown> => {
     switch (request.method) {
-      case 'initialize': {
+      case "initialize": {
         const params = (request.params ?? {}) as { protocolVersion?: string };
 
         return {
           protocolVersion: params.protocolVersion ?? PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: 'figkit', version: '1.0.0' },
+          serverInfo: { name: "figkit", version: "1.0.0" },
         };
       }
 
-      case 'ping':
+      case "ping":
         return {};
 
-      case 'tools/list':
+      case "tools/list":
         return {
           tools: TOOLS.map((tool) => ({
             name: tool.name,
@@ -84,7 +84,7 @@ export async function serve(options: { live: boolean }): Promise<number> {
           })),
         };
 
-      case 'tools/call': {
+      case "tools/call": {
         const params = (request.params ?? {}) as { name?: string; arguments?: unknown };
         const tool = findTool(String(params.name));
 
@@ -100,7 +100,7 @@ export async function serve(options: { live: boolean }): Promise<number> {
           if (fixedFile) {
             // A server takes many calls, so headless work keeps the file open between them.
             state.context ??= createContext({ ...options, session: true });
-          } else if (tool.name === 'use') {
+          } else if (tool.name === "use") {
             await choose((params.arguments as { checkout?: unknown } | undefined)?.checkout);
           } else if (!state.context) {
             throw new Error(USE_FIRST);
@@ -108,7 +108,7 @@ export async function serve(options: { live: boolean }): Promise<number> {
 
           const args = await fromFile(
             tool.name,
-            params.arguments && typeof params.arguments === 'object'
+            params.arguments && typeof params.arguments === "object"
               ? (params.arguments as Record<string, unknown>)
               : {},
           );
@@ -135,8 +135,8 @@ export async function serve(options: { live: boolean }): Promise<number> {
         });
 
         return failed
-          ? { isError: true, content: [{ type: 'text', text }] }
-          : { content: [{ type: 'text', text }] };
+          ? { isError: true, content: [{ type: "text", text }] }
+          : { content: [{ type: "text", text }] };
       }
 
       default:
@@ -153,7 +153,7 @@ export async function serve(options: { live: boolean }): Promise<number> {
     try {
       request = JSON.parse(line) as Request;
     } catch {
-      send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } });
+      send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
       continue;
     }
 
@@ -163,12 +163,12 @@ export async function serve(options: { live: boolean }): Promise<number> {
 
     queue = queue.then(async () => {
       try {
-        send({ jsonrpc: '2.0', id: request.id, result: await handle(request) });
+        send({ jsonrpc: "2.0", id: request.id, result: await handle(request) });
       } catch (error) {
         const code = error instanceof RpcError ? error.code : -32603;
         const message = error instanceof Error ? error.message : String(error);
 
-        send({ jsonrpc: '2.0', id: request.id, error: { code, message } });
+        send({ jsonrpc: "2.0", id: request.id, error: { code, message } });
       }
     });
   }
@@ -196,13 +196,13 @@ async function fromFile(
 ): Promise<Record<string, unknown>> {
   const { file, ...rest } = args;
 
-  if (typeof file !== 'string') {
+  if (typeof file !== "string") {
     return args;
   }
 
   const parsed = JSON.parse(await Bun.file(file).text()) as unknown;
   const input = Array.isArray(parsed)
-    ? { [tool === 'run' ? 'commands' : 'tree']: parsed }
+    ? { [tool === "run" ? "commands" : "tree"]: parsed }
     : (parsed as Record<string, unknown>);
 
   return { ...input, ...rest };
@@ -213,12 +213,15 @@ async function fromFile(
  * A client's transcript cannot show that, because the gap between a call and its result also
  * holds the client's own work, such as a permission check.
  */
-async function record(context: Promise<Context> | null, entry: Record<string, unknown>): Promise<void> {
+async function record(
+  context: Promise<Context> | null,
+  entry: Record<string, unknown>,
+): Promise<void> {
   try {
     const { tempDir } = ((await context) as Context).config;
 
     await mkdir(tempDir, { recursive: true });
-    await appendFile(join(tempDir, 'calls.jsonl'), `${JSON.stringify(entry)}\n`);
+    await appendFile(join(tempDir, "calls.jsonl"), `${JSON.stringify(entry)}\n`);
   } catch {
     // The log is a diagnostic: a call never fails because of it.
   }
@@ -239,14 +242,14 @@ function send(message: unknown): void {
 
 async function* lines(stream: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = "";
 
   for await (const chunk of stream) {
     buffer += decoder.decode(chunk, { stream: true });
 
     let newline: number;
 
-    while ((newline = buffer.indexOf('\n')) >= 0) {
+    while ((newline = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, newline).trim();
 
       buffer = buffer.slice(newline + 1);

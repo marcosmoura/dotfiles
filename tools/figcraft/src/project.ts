@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 export type Project = {
   /** The checkout the command runs in: the main checkout or a linked worktree. */
@@ -9,7 +9,7 @@ export type Project = {
   /** Why writes are refused, or null when they are allowed. */
   writeBlocked: string | null;
   /** `main` on the branch `.figkit.json` names (and with `FIGKIT_FILE`), `branch` otherwise. */
-  copy: 'main' | 'branch';
+  copy: "main" | "branch";
   /** The checkout's branch; null on a detached HEAD and with `FIGKIT_FILE`. */
   branch: string | null;
   /** The branch whose copy is the main copy. */
@@ -22,7 +22,7 @@ export type Project = {
 
 type ProjectFile = { file?: unknown; branch?: unknown };
 
-export const CONFIG_NAME = '.figkit.json';
+export const CONFIG_NAME = ".figkit.json";
 
 /**
  * Finds the design file. `FIGKIT_FILE` names one directly (scratch copies, tests): plain writes, no
@@ -39,15 +39,15 @@ export function resolveProject(cwd: string, env: NodeJS.ProcessEnv = process.env
       root: dirname(file),
       file,
       writeBlocked: null,
-      copy: 'main',
+      copy: "main",
       branch: null,
-      mainBranch: 'main',
+      mainBranch: "main",
       commonDir: null,
       mainFile: null,
     };
   }
 
-  const root = git(cwd, ['rev-parse', '--show-toplevel']);
+  const root = git(cwd, ["rev-parse", "--show-toplevel"]);
   const commonDir = gitCommonDir(cwd);
 
   if (!root || !commonDir) {
@@ -57,32 +57,34 @@ export function resolveProject(cwd: string, env: NodeJS.ProcessEnv = process.env
   const configPath = join(root, CONFIG_NAME);
 
   if (!existsSync(configPath)) {
-    throw new Error(`${configPath} not found. Create it as {"file": "<path to the .figcraft file>"}.`);
+    throw new Error(
+      `${configPath} not found. Create it as {"file": "<path to the .figcraft file>"}.`,
+    );
   }
 
   let parsed: ProjectFile;
 
   try {
-    parsed = JSON.parse(readFileSync(configPath, 'utf8')) as ProjectFile;
+    parsed = JSON.parse(readFileSync(configPath, "utf8")) as ProjectFile;
   } catch (error) {
     throw new Error(`${configPath} is not valid JSON: ${(error as Error).message}`);
   }
 
-  if (typeof parsed.file !== 'string' || !parsed.file) {
+  if (typeof parsed.file !== "string" || !parsed.file) {
     throw new Error(`${configPath} must have a "file" string.`);
   }
 
   const mainCheckout = dirname(commonDir);
   const file = isAbsolute(parsed.file) ? parsed.file : join(root, parsed.file);
   const mainFile = isAbsolute(parsed.file) ? parsed.file : join(mainCheckout, parsed.file);
-  const mainBranch = typeof parsed.branch === 'string' && parsed.branch ? parsed.branch : 'main';
-  const branch = git(root, ['branch', '--show-current']);
+  const mainBranch = typeof parsed.branch === "string" && parsed.branch ? parsed.branch : "main";
+  const branch = git(root, ["branch", "--show-current"]);
 
   return {
     root,
     file,
-    writeBlocked: branch ? null : 'the checkout is not on a branch (detached HEAD)',
-    copy: branch === mainBranch ? 'main' : 'branch',
+    writeBlocked: branch ? null : "the checkout is not on a branch (detached HEAD)",
+    copy: branch === mainBranch ? "main" : "branch",
     branch,
     mainBranch,
     commonDir,
@@ -92,7 +94,7 @@ export function resolveProject(cwd: string, env: NodeJS.ProcessEnv = process.env
 
 /** The absolute Git common directory of the checkout that holds `cwd`, or null outside one. */
 export function gitCommonDir(cwd: string): string | null {
-  return git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
 }
 
 export function git(cwd: string, args: string[]): string | null {
@@ -104,9 +106,9 @@ export function git(cwd: string, args: string[]): string | null {
 /** Git's raw output, or null when it fails: `git show <rev>:<path>` of a binary file. */
 export function gitBytes(cwd: string, args: string[]): Uint8Array | null {
   try {
-    const result = Bun.spawnSync(['git', '-c', 'core.fsmonitor=false', '-C', cwd, ...args], {
-      stdout: 'pipe',
-      stderr: 'ignore',
+    const result = Bun.spawnSync(["git", "-c", "core.fsmonitor=false", "-C", cwd, ...args], {
+      stdout: "pipe",
+      stderr: "ignore",
     });
 
     return result.exitCode === 0 ? result.stdout : null;

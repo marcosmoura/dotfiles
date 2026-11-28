@@ -1,9 +1,9 @@
-import { existsSync, statSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync, statSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 
-import type { Engine } from './engine';
-import type { Config } from './settings';
+import type { Engine } from "./engine";
+import type { Config } from "./settings";
 
 export type CatalogComponent = { id: number; name: string; set: boolean };
 
@@ -50,7 +50,7 @@ export function createCatalogStore(engine: Engine, config: Config, file: string)
   let memoryAt: string | null = null;
   // The app's document can differ from the file on disk, so only headless reads are cached.
   const cachePath = (): string | null =>
-    engine.mode === 'headless' ? cacheFile(config, file) : null;
+    engine.mode === "headless" ? cacheFile(config, file) : null;
 
   return {
     invalidate() {
@@ -99,9 +99,9 @@ export function createCatalogStore(engine: Engine, config: Config, file: string)
 async function readNames(engine: Engine): Promise<Catalog> {
   const result = await engine.run(
     [
-      { command: 'variable.list', params: {} },
-      { command: 'style.list', params: {} },
-      { command: 'page.list', params: {} },
+      { command: "variable.list", params: {} },
+      { command: "style.list", params: {} },
+      { command: "page.list", params: {} },
     ],
     { write: false },
   );
@@ -128,8 +128,8 @@ async function listComponents(engine: Engine, pages: unknown): Promise<unknown> 
     .map((page) => Number(page.id));
   const found = await engine.run(
     roots.flatMap((root) =>
-      ['COMPONENT_SET', 'COMPONENT'].map((type) => ({
-        command: 'node.find',
+      ["COMPONENT_SET", "COMPONENT"].map((type) => ({
+        command: "node.find",
         params: { root, type, limit: FIND_LIMIT },
       })),
     ),
@@ -146,7 +146,7 @@ async function listComponents(engine: Engine, pages: unknown): Promise<unknown> 
 
   if (found.ok && results.every((entry) => (entry.total ?? 0) <= FIND_LIMIT)) {
     const named = await engine.run(
-      ids.map((id) => ({ command: 'node.get', params: { id, fields: ['name', 'type'] } })),
+      ids.map((id) => ({ command: "node.get", params: { id, fields: ["name", "type"] } })),
       { write: false },
     );
 
@@ -155,7 +155,7 @@ async function listComponents(engine: Engine, pages: unknown): Promise<unknown> 
     }
   }
 
-  const listed = await engine.run([{ command: 'component.list', params: {} }], { write: false });
+  const listed = await engine.run([{ command: "component.list", params: {} }], { write: false });
 
   if (!listed.ok) {
     throw new Error(`could not list the document's components: ${listed.error}`);
@@ -197,8 +197,8 @@ export function toCatalog(listings: unknown[]): Catalog {
       return {
         id: String(entry.id),
         name: String(entry.name),
-        type: String(entry.resolvedType ?? ''),
-        collection: collections.get(String(entry.collection)) ?? '',
+        type: String(entry.resolvedType ?? ""),
+        collection: collections.get(String(entry.collection)) ?? "",
         values: Object.fromEntries(
           (modes.get(String(entry.collection)) ?? [])
             .filter(([id]) => raw[id] !== undefined)
@@ -209,12 +209,12 @@ export function toCatalog(listings: unknown[]): Catalog {
     styles: asList(styleList).map((entry) => ({
       id: String(entry.id),
       name: String(entry.name),
-      type: String(entry.type ?? ''),
+      type: String(entry.type ?? ""),
     })),
     components: asList(componentList).map((entry) => ({
       id: Number(entry.id),
       name: String(entry.name),
-      set: entry.type === 'COMPONENT_SET',
+      set: entry.type === "COMPONENT_SET",
     })),
     pages: pagesOf(pageList),
     collections: (variables.collections ?? []).map((entry) => ({
@@ -228,19 +228,19 @@ export function toCatalog(listings: unknown[]): Catalog {
 function variableValue(raw: unknown): VariableValue {
   const { type, value } = (raw ?? {}) as { type?: string; value?: unknown };
 
-  if (type === 'alias') {
+  if (type === "alias") {
     return { alias: String(value) };
   }
 
-  if (type === 'color' && value && typeof value === 'object') {
+  if (type === "color" && value && typeof value === "object") {
     const { r = 0, g = 0, b = 0, a = 1 } = value as Record<string, number>;
     const hex = (channel: number): string =>
       Math.round(Math.min(1, Math.max(0, channel)) * 255)
         .toString(16)
-        .padStart(2, '0')
+        .padStart(2, "0")
         .toUpperCase();
 
-    return { value: `#${hex(r)}${hex(g)}${hex(b)}${a < 1 ? hex(a) : ''}` };
+    return { value: `#${hex(r)}${hex(g)}${hex(b)}${a < 1 ? hex(a) : ""}` };
   }
 
   return { value: String(value) };
@@ -257,10 +257,10 @@ export function variableValues(catalog: Catalog, variable: CatalogVariable): str
   return Object.entries(variable.values)
     .map(([mode, first]) => {
       let current = first;
-      let through = '';
+      let through = "";
       const seen = new Set([variable.id]);
 
-      for (let depth = 0; 'alias' in current; depth += 1) {
+      for (let depth = 0; "alias" in current; depth += 1) {
         if (depth === 10) {
           return `${mode} (alias chain too deep)`;
         }
@@ -288,12 +288,14 @@ export function variableValues(catalog: Catalog, variable: CatalogVariable): str
         current = next;
       }
 
-      return 'value' in current ? `${mode} ${current.value}${through ? ` (${through})` : ''}` : mode;
+      return "value" in current
+        ? `${mode} ${current.value}${through ? ` (${through})` : ""}`
+        : mode;
     })
-    .join('; ');
+    .join("; ");
 }
 
-function pagesOf(pageList: unknown): Catalog['pages'] {
+function pagesOf(pageList: unknown): Catalog["pages"] {
   return asList(pageList)
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => entry.divider !== true)

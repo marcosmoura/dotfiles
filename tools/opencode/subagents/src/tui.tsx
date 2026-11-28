@@ -182,10 +182,21 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
                   <text fg={tone(a().status)} width={GLYPH_W} flexShrink={0}>
                     {GLYPH[a().status]}
                   </text>
-                  <text fg={theme.text.base} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none">
+                  <text
+                    fg={theme.text.base}
+                    flexGrow={1}
+                    flexShrink={1}
+                    minWidth={0}
+                    wrapMode="none"
+                  >
                     {shorten(a().label, labelW())}
                   </text>
-                  <box width={CLOCK + 1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+                  <box
+                    width={CLOCK + 1}
+                    flexShrink={0}
+                    flexDirection="row"
+                    justifyContent="flex-end"
+                  >
                     <text fg={theme.text.muted}>{clock()}</text>
                   </box>
                 </box>
@@ -197,7 +208,14 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
                   </text>
                 </box>
                 <box flexDirection="row" paddingLeft={GLYPH_W}>
-                  <text fg={theme.text.muted} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate>
+                  <text
+                    fg={theme.text.muted}
+                    flexGrow={1}
+                    flexShrink={1}
+                    minWidth={0}
+                    wrapMode="none"
+                    truncate
+                  >
                     {a().meta}
                   </text>
                   <Show when={a().context !== null}>

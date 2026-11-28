@@ -257,7 +257,9 @@ describe("serverPlugin", () => {
   function makeContext(connection: unknown = { id: "conn" }) {
     const state = {
       hook: undefined as { name: string; handler: Handler; filter: unknown } | undefined,
-      rpc: undefined as { definition: unknown; quota: (input: unknown) => Promise<unknown> } | undefined,
+      rpc: undefined as
+        | { definition: unknown; quota: (input: unknown) => Promise<unknown> }
+        | undefined,
       disposed: [] as string[],
     };
     const context = {
@@ -280,7 +282,10 @@ describe("serverPlugin", () => {
         },
       },
       rpc: {
-        register: async (definition: unknown, handlers: { quota: (input: unknown) => Promise<unknown> }) => {
+        register: async (
+          definition: unknown,
+          handlers: { quota: (input: unknown) => Promise<unknown> },
+        ) => {
           state.rpc = { definition, quota: handlers.quota };
           return { dispose: async () => void state.disposed.push("rpc") };
         },
@@ -307,7 +312,10 @@ describe("serverPlugin", () => {
     });
 
     // A response without rate-limit headers keeps nothing.
-    state.hook!.handler({ model: { providerID: "anthropic" }, response: { headers: new Headers() } });
+    state.hook!.handler({
+      model: { providerID: "anthropic" },
+      response: { headers: new Headers() },
+    });
     expect(await state.rpc!.quota({ providerID: "anthropic" })).toEqual({
       status: "unsupported",
       hint: "no requests yet",

@@ -13,7 +13,9 @@ const { registerQuotaSidebar } = await import("../src/quota-view.js");
 
 type Model = { providerID: string; modelID: string } | undefined;
 
-function makeHost(options: { model?: Model; quota?: () => Promise<Quota>; cached?: Record<string, unknown> } = {}) {
+function makeHost(
+  options: { model?: Model; quota?: () => Promise<Quota>; cached?: Record<string, unknown> } = {},
+) {
   const [model, setModel] = createStore({ current: options.model && { ...options.model } });
   const calls: string[] = [];
   const listeners: Record<string, Array<() => void>> = {};
@@ -177,7 +179,9 @@ describe("quota sidebar rendering", () => {
       return frame[2];
     };
     expect(await statusOf(async () => ({ status: "error", message: "boom" }))).toBe("unavailable");
-    expect(await statusOf(async () => ({ status: "unsupported", hint: "API key" }))).toBe("API key");
+    expect(await statusOf(async () => ({ status: "unsupported", hint: "API key" }))).toBe(
+      "API key",
+    );
     expect(await statusOf(async () => ({ status: "unsupported" }))).toBe("n/a");
     expect(await statusOf(async () => ({ status: "ok", meters: [] }))).toBe("n/a");
     expect(

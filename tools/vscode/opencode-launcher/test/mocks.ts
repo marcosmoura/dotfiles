@@ -98,7 +98,9 @@ export const vscodeMock = {
     showErrorMessage: mock(async (_message: string) => undefined),
   },
   workspace: {
-    getWorkspaceFolder: mock((_uri: unknown) => undefined as { uri: { fsPath: string } } | undefined),
+    getWorkspaceFolder: mock(
+      (_uri: unknown) => undefined as { uri: { fsPath: string } } | undefined,
+    ),
     workspaceFolders: undefined as { uri: { fsPath: string } }[] | undefined,
   },
 };

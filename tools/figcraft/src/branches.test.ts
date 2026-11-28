@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { entryBytes, findEntry, parseArchive, readArchive, writeArchive } from './archive';
-import { readRegistry } from './clients';
+import { entryBytes, findEntry, parseArchive, readArchive, writeArchive } from "./archive";
+import { readRegistry } from "./clients";
 import {
   clientOf,
   firstIdOf,
@@ -14,18 +14,18 @@ import {
   readNextId,
   setNextId,
   type FigDocument,
-} from './document';
-import { loadConfig, resolveBin } from './settings';
-import { gitIn } from './testing';
+} from "./document";
+import { loadConfig, resolveBin } from "./settings";
+import { gitIn } from "./testing";
 
-const CLI = join(import.meta.dir, 'cli.ts');
+const CLI = join(import.meta.dir, "cli.ts");
 const PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const RED_PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
-const DESIGN = join('design', 'test.figcraft');
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const DESIGN = join("design", "test.figcraft");
 
-let bin = '';
+let bin = "";
 
 try {
   bin = resolveBin(loadConfig());
@@ -33,13 +33,13 @@ try {
   // No usable figcraft-cli on this machine: these tests are skipped.
 }
 
-const hasCli = bin !== '' && existsSync(bin);
+const hasCli = bin !== "" && existsSync(bin);
 
-let directory = '';
+let directory = "";
 let repoCount = 0;
 
 beforeAll(async () => {
-  directory = await realpath(await mkdtemp(join(tmpdir(), 'figkit-branches-')));
+  directory = await realpath(await mkdtemp(join(tmpdir(), "figkit-branches-")));
 });
 
 afterAll(async () => {
@@ -56,50 +56,50 @@ async function makeRepo(): Promise<Repo> {
   repoCount += 1;
 
   const base = join(directory, `repo-${repoCount}`);
-  const main = join(base, 'main');
-  const worktree = join(base, 'wt');
-  const temp = join(base, 'tmp');
+  const main = join(base, "main");
+  const worktree = join(base, "wt");
+  const temp = join(base, "tmp");
   const file = join(main, DESIGN);
 
-  gitIn(directory, 'init', '-q', '-b', 'main', main);
-  await Bun.write(join(main, '.figkit.json'), JSON.stringify({ file: DESIGN }));
+  gitIn(directory, "init", "-q", "-b", "main", main);
+  await Bun.write(join(main, ".figkit.json"), JSON.stringify({ file: DESIGN }));
   cli(base, [
-    'run',
-    '--out',
+    "run",
+    "--out",
     file,
-    await script(base, 'a', [
-      { command: 'node.create', params: { type: 'frame', name: 'Card', width: 200, height: 100 } },
+    await script(base, "a", [
+      { command: "node.create", params: { type: "frame", name: "Card", width: 200, height: 100 } },
       {
-        command: 'variable.createCollection',
-        params: { name: 'Tokens', modes: ['Light', 'Dark'] },
+        command: "variable.createCollection",
+        params: { name: "Tokens", modes: ["Light", "Dark"] },
       },
       {
-        command: 'variable.create',
-        params: { collection: 'Tokens', name: 'space', type: 'number', value: 8 },
+        command: "variable.create",
+        params: { collection: "Tokens", name: "space", type: "number", value: 8 },
       },
       {
-        command: 'image.place',
-        params: { data: PNG, name: 'Photo', x: 300, y: 0, width: 10, height: 10 },
+        command: "image.place",
+        params: { data: PNG, name: "Photo", x: 300, y: 0, width: 10, height: 10 },
       },
     ]),
   ]);
   cli(base, [
-    'run',
-    '--in',
+    "run",
+    "--in",
     file,
-    '--out',
+    "--out",
     file,
-    await script(base, 'b', [
-      { command: 'component.create', params: { ids: [2] } },
-      { command: 'instance.create', params: { component: 2, x: 0, y: 300 } },
-      { command: 'file.saveVersion', params: { name: 'v1' } },
+    await script(base, "b", [
+      { command: "component.create", params: { ids: [2] } },
+      { command: "instance.create", params: { component: 2, x: 0, y: 300 } },
+      { command: "file.saveVersion", params: { name: "v1" } },
     ]),
   ]);
-  gitIn(main, 'add', '-A');
-  gitIn(main, 'commit', '-q', '-m', 'init');
-  gitIn(main, 'worktree', 'add', '-q', '-b', 'feat/x', worktree);
+  gitIn(main, "add", "-A");
+  gitIn(main, "commit", "-q", "-m", "init");
+  gitIn(main, "worktree", "add", "-q", "-b", "feat/x", worktree);
 
-  return { main, worktree, temp, commonDir: join(main, '.git') };
+  return { main, worktree, temp, commonDir: join(main, ".git") };
 }
 
 async function script(base: string, name: string, commands: unknown[]): Promise<string> {
@@ -111,7 +111,7 @@ async function script(base: string, name: string, commands: unknown[]): Promise<
 }
 
 function cli(cwd: string, args: string[]): void {
-  const result = Bun.spawnSync([bin, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
+  const result = Bun.spawnSync([bin, ...args], { cwd, stdout: "pipe", stderr: "pipe" });
 
   if (result.exitCode !== 0) {
     throw new Error(
@@ -124,12 +124,12 @@ function environment(repo: Repo, extra: Record<string, string> = {}): Record<str
   const env: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== 'FIGKIT_FILE') {
+    if (value !== undefined && key !== "FIGKIT_FILE") {
       env[key] = value;
     }
   }
 
-  return { ...env, TMPDIR: repo.temp, FIGKIT_LOG: '0', ...extra };
+  return { ...env, TMPDIR: repo.temp, FIGKIT_LOG: "0", ...extra };
 }
 
 function figkit(
@@ -138,11 +138,11 @@ function figkit(
   args: string[],
   extra: Record<string, string> = {},
 ): { code: number; stdout: string; stderr: string } {
-  const result = Bun.spawnSync(['bun', CLI, ...args], {
+  const result = Bun.spawnSync(["bun", CLI, ...args], {
     cwd,
     env: environment(repo, extra),
-    stdout: 'pipe',
-    stderr: 'pipe',
+    stdout: "pipe",
+    stderr: "pipe",
   });
 
   return {
@@ -161,11 +161,7 @@ function ok(result: { code: number; stdout: string; stderr: string }): string {
 }
 
 async function documentOf(file: string): Promise<FigDocument> {
-  return parseDocument(entryBytes(await readArchive(file), 'document.json'));
-}
-
-async function counterOf(file: string): Promise<number> {
-  return readNextId(entryBytes(await readArchive(file), 'document.json'));
+  return parseDocument(entryBytes(await readArchive(file), "document.json"));
 }
 
 /** Every id of a document with the id ranges of its numbers, by kind. */
@@ -176,23 +172,23 @@ function idsOf(document: FigDocument): Map<string, { kind: string; clients: numb
   };
 
   for (const key of Object.keys(document.nodes)) {
-    add(key, 'layer', [Number(key)]);
+    add(key, "layer", [Number(key)]);
   }
 
   for (const collection of document.variables?.collections ?? []) {
-    add(collection.id, 'collection', idNumbers(collection.id));
+    add(collection.id, "collection", idNumbers(collection.id));
 
     for (const mode of collection.modes ?? []) {
-      add(mode.id, 'mode', idNumbers(mode.id));
+      add(mode.id, "mode", idNumbers(mode.id));
     }
   }
 
   for (const variable of document.variables?.variables ?? []) {
-    add(variable.id, 'variable', idNumbers(variable.id));
+    add(variable.id, "variable", idNumbers(variable.id));
   }
 
   for (const style of document.styles ?? []) {
-    add(style.id, 'style', idNumbers(style.id));
+    add(style.id, "style", idNumbers(style.id));
   }
 
   return ids;
@@ -225,89 +221,89 @@ function duplicateIds(document: FigDocument): string[] {
 const everyKind = (suffix: string) =>
   JSON.stringify([
     {
-      command: 'node.create',
-      params: { type: 'rectangle', name: `R${suffix}`, x: 0, y: 500, width: 10, height: 10 },
-      as: 'r',
+      command: "node.create",
+      params: { type: "rectangle", name: `R${suffix}`, x: 0, y: 500, width: 10, height: 10 },
+      as: "r",
     },
-    { command: 'variable.createCollection', params: { name: `More${suffix}`, modes: ['One'] } },
-    { command: 'variable.addMode', params: { collection: 'Tokens', name: `Dim${suffix}` } },
+    { command: "variable.createCollection", params: { name: `More${suffix}`, modes: ["One"] } },
+    { command: "variable.addMode", params: { collection: "Tokens", name: `Dim${suffix}` } },
     {
-      command: 'variable.create',
-      params: { collection: 'Tokens', name: `gap${suffix}`, type: 'number', value: 4 },
+      command: "variable.create",
+      params: { collection: "Tokens", name: `gap${suffix}`, type: "number", value: 4 },
     },
     {
-      command: 'style.create',
-      params: { type: 'paint', name: `Fill${suffix}`, from: { $ref: 'r' } },
+      command: "style.create",
+      params: { type: "paint", name: `Fill${suffix}`, from: { $ref: "r" } },
     },
   ]);
 
-const KINDS = ['collection', 'layer', 'mode', 'mode', 'style', 'variable'];
+const KINDS = ["collection", "layer", "mode", "mode", "style", "variable"];
 
-describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
-  test('use reports the main copy in the main checkout and a branch copy in a worktree', async () => {
+describe.skipIf(!hasCli)("branch copies against figcraft-cli", () => {
+  test("use reports the main copy in the main checkout and a branch copy in a worktree", async () => {
     const repo = await makeRepo();
 
-    expect(JSON.parse(ok(figkit(repo, repo.main, ['use'])))).toEqual({
+    expect(JSON.parse(ok(figkit(repo, repo.main, ["use"])))).toEqual({
       checkout: repo.main,
       file: join(repo.main, DESIGN),
-      branch: 'main',
-      copy: 'main',
+      branch: "main",
+      copy: "main",
     });
-    expect(JSON.parse(ok(figkit(repo, join(repo.worktree, 'design'), ['use'])))).toEqual({
+    expect(JSON.parse(ok(figkit(repo, join(repo.worktree, "design"), ["use"])))).toEqual({
       checkout: repo.worktree,
       file: join(repo.worktree, DESIGN),
-      branch: 'feat/x',
-      copy: 'branch',
+      branch: "feat/x",
+      copy: "branch",
       client: null,
       prepared: false,
     });
   }, 60_000);
 
-  test('use without prepare writes nothing; prepare changes only the counter', async () => {
+  test("use without prepare writes nothing; prepare changes only the counter", async () => {
     const repo = await makeRepo();
     const file = join(repo.worktree, DESIGN);
     const before = await readFile(file);
 
-    ok(figkit(repo, repo.worktree, ['use']));
+    ok(figkit(repo, repo.worktree, ["use"]));
     expect(await readFile(file)).toEqual(before);
     expect(await readRegistry(repo.commonDir)).toBeNull();
 
-    expect(JSON.parse(ok(figkit(repo, repo.worktree, ['use', '--prepare'])))).toMatchObject({
+    expect(JSON.parse(ok(figkit(repo, repo.worktree, ["use", "--prepare"])))).toMatchObject({
       client: 1024,
       prepared: true,
     });
 
-    const original = parseArchive('before', new Uint8Array(before));
+    const original = parseArchive("before", new Uint8Array(before));
     const prepared = await readArchive(file);
-    const document = entryBytes(prepared, 'document.json');
+    const document = entryBytes(prepared, "document.json");
 
     expect(prepared.entries.map((entry) => entry.name)).toEqual(
       original.entries.map((entry) => entry.name),
     );
     expect(readNextId(document)).toBe(firstIdOf(1024));
     // Only the counter changed: putting the old one back gives the old bytes.
-    expect(setNextId(document, readNextId(entryBytes(original, 'document.json')))).toEqual(
-      entryBytes(original, 'document.json'),
+    expect(setNextId(document, readNextId(entryBytes(original, "document.json")))).toEqual(
+      entryBytes(original, "document.json"),
     );
 
-    for (const entry of prepared.entries.filter((item) => item.name !== 'document.json')) {
+    for (const entry of prepared.entries.filter((item) => item.name !== "document.json")) {
       expect(entry.raw).toEqual(findEntry(original, entry.name)?.raw as Uint8Array);
     }
 
     // A prepared copy stays as it is.
     const after = await readFile(file);
 
-    ok(figkit(repo, repo.worktree, ['use', '--prepare']));
+    ok(figkit(repo, repo.worktree, ["use", "--prepare"]));
     expect(await readFile(file)).toEqual(after);
   }, 60_000);
 
-  test('writes to a branch copy get ids in one range per branch', async () => {
+  test("writes to a branch copy get ids in one range per branch", async () => {
     const repo = await makeRepo();
     const file = join(repo.worktree, DESIGN);
     const start = await documentOf(file);
 
     // The first write claims a range, and every kind of id it makes is in it.
-    ok(figkit(repo, repo.worktree, ['run', everyKind('1')]));
+    ok(figkit(repo, repo.worktree, ["run", everyKind("1")]));
 
     const first = await documentOf(file);
     const added = newIds(start, first);
@@ -320,7 +316,7 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     const written = await readArchive(file);
     const names = written.entries.map((entry) => entry.name);
 
-    expect(names.some((name) => name.startsWith('branches/') || name.startsWith('versions/'))).toBe(
+    expect(names.some((name) => name.startsWith("branches/") || name.startsWith("versions/"))).toBe(
       false,
     );
 
@@ -331,7 +327,7 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     expect(first.imageIndex?.length).toBe(1);
 
     // A second write, in a new process, stays in the range.
-    ok(figkit(repo, repo.worktree, ['run', everyKind('2')]));
+    ok(figkit(repo, repo.worktree, ["run", everyKind("2")]));
 
     const second = await documentOf(file);
 
@@ -348,146 +344,146 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     expect(duplicateIds(second)).toEqual([]);
 
     // A branch made from that branch claims a range of its own.
-    gitIn(repo.worktree, 'commit', '-q', '-am', 'design');
+    gitIn(repo.worktree, "commit", "-q", "-am", "design");
 
-    const child = join(repo.main, '..', 'wt-y');
+    const child = join(repo.main, "..", "wt-y");
 
-    gitIn(repo.main, 'worktree', 'add', '-q', '-b', 'feat/y', child, 'feat/x');
-    ok(figkit(repo, child, ['run', everyKind('3')]));
+    gitIn(repo.main, "worktree", "add", "-q", "-b", "feat/y", child, "feat/x");
+    ok(figkit(repo, child, ["run", everyKind("3")]));
 
     const third = await documentOf(join(child, DESIGN));
 
     expect(newIds(second, third).every((entry) => entry.client === 1025)).toBe(true);
 
     // A copy Git replaced with main's file claims a new range too.
-    gitIn(repo.worktree, 'checkout', 'main', '--', DESIGN);
-    ok(figkit(repo, repo.worktree, ['run', everyKind('4')]));
+    gitIn(repo.worktree, "checkout", "main", "--", DESIGN);
+    ok(figkit(repo, repo.worktree, ["run", everyKind("4")]));
 
     const fourth = await documentOf(file);
 
     expect(newIds(start, fourth).every((entry) => entry.client === 1026)).toBe(true);
     expect((await readRegistry(repo.commonDir))?.owners).toEqual({
-      '1024': 'feat/x',
-      '1025': 'feat/y',
-      '1026': 'feat/x',
+      "1024": "feat/x",
+      "1025": "feat/y",
+      "1026": "feat/x",
     });
   }, 120_000);
 
-  test('the main copy is written as before: plain ids, versions kept', async () => {
+  test("the main copy is written as before: plain ids, versions kept", async () => {
     const repo = await makeRepo();
     const file = join(repo.main, DESIGN);
     const start = await documentOf(file);
 
-    ok(figkit(repo, repo.main, ['run', everyKind('1')]));
+    ok(figkit(repo, repo.main, ["run", everyKind("1")]));
 
     const added = newIds(start, await documentOf(file));
 
     expect(added.map((entry) => entry.kind).sort()).toEqual(KINDS);
     expect(added.every((entry) => entry.client === 0)).toBe(true);
     expect(
-      (await readArchive(file)).entries.some((entry) => entry.name.startsWith('versions/')),
+      (await readArchive(file)).entries.some((entry) => entry.name.startsWith("versions/")),
     ).toBe(true);
     expect(await readRegistry(repo.commonDir)).toBeNull();
   }, 60_000);
 
-  test('a failed write and reads leave the branch copy as it was', async () => {
+  test("a failed write and reads leave the branch copy as it was", async () => {
     const repo = await makeRepo();
     const file = join(repo.worktree, DESIGN);
     const before = await readFile(file);
 
     const failed = figkit(repo, repo.worktree, [
-      'run',
+      "run",
       JSON.stringify([
-        { command: 'node.create', params: { type: 'rectangle', name: 'X' } },
-        { command: 'node.set', params: { ids: [2], nope: 1 } },
+        { command: "node.create", params: { type: "rectangle", name: "X" } },
+        { command: "node.set", params: { ids: [2], nope: 1 } },
       ]),
     ]);
 
     expect(failed.code).toBe(1);
     // The caller's numbering: node.set is step 1, not 2.
-    expect(failed.stderr).toContain('step 1');
-    expect(failed.stderr).not.toContain('step 2');
+    expect(failed.stderr).toContain("step 1");
+    expect(failed.stderr).not.toContain("step 2");
 
     ok(
       figkit(repo, repo.worktree, [
-        'run',
-        JSON.stringify([{ command: 'node.set', params: { ids: [2], name: 'Changed' } }]),
-        '--write',
-        'false',
+        "run",
+        JSON.stringify([{ command: "node.set", params: { ids: [2], name: "Changed" } }]),
+        "--write",
+        "false",
       ]),
     );
-    ok(figkit(repo, repo.worktree, ['find', 'Card']));
-    ok(figkit(repo, repo.worktree, ['read', '2']));
+    ok(figkit(repo, repo.worktree, ["find", "Card"]));
+    ok(figkit(repo, repo.worktree, ["read", "2"]));
 
     expect(await readFile(file)).toEqual(before);
     expect(
-      (await Array.fromAsync(new Bun.Glob('container-*').scan(join(repo.temp, 'figkit')))).length,
+      (await Array.fromAsync(new Bun.Glob("container-*").scan(join(repo.temp, "figkit")))).length,
     ).toBe(0);
   }, 60_000);
 
-  test('a detached HEAD refuses writes, and live mode refuses a branch copy', async () => {
+  test("a detached HEAD refuses writes, and live mode refuses a branch copy", async () => {
     const repo = await makeRepo();
     const file = join(repo.worktree, DESIGN);
     const before = await readFile(file);
 
-    const live = figkit(repo, repo.worktree, ['find', 'Card', '--live'], {
-      FIGCRAFT_APP_PATH: join(directory, 'no-app'),
+    const live = figkit(repo, repo.worktree, ["find", "Card", "--live"], {
+      FIGCRAFT_APP_PATH: join(directory, "no-app"),
     });
 
     expect(live.code).toBe(1);
-    expect(live.stderr).toContain('live mode works on the main copy only');
+    expect(live.stderr).toContain("live mode works on the main copy only");
 
-    gitIn(repo.worktree, 'checkout', '-q', '--detach');
+    gitIn(repo.worktree, "checkout", "-q", "--detach");
 
-    const refused = figkit(repo, repo.worktree, ['build', '{"tree":{"frame":"Nope"}}']);
+    const refused = figkit(repo, repo.worktree, ["build", '{"tree":{"frame":"Nope"}}']);
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain('not on a branch');
+    expect(refused.stderr).toContain("not on a branch");
     expect(await readFile(file)).toEqual(before);
   }, 60_000);
 
-  test('a session writes a branch copy through one branch tab', async () => {
+  test("a session writes a branch copy through one branch tab", async () => {
     const repo = await makeRepo();
     const file = join(repo.worktree, DESIGN);
     const start = await documentOf(file);
     const node = (name: string, y: number) => ({
-      command: 'node.create',
-      params: { type: 'rectangle', name, x: 0, y, width: 10, height: 10 },
+      command: "node.create",
+      params: { type: "rectangle", name, x: 0, y, width: 10, height: 10 },
     });
-    let afterSecond = '';
+    let afterSecond = "";
 
     const replies = await session(repo, repo.main, [
-      call('use', { checkout: repo.worktree }),
-      call('run', { commands: [node('S1', 600)] }),
-      call('run', {
+      call("use", { checkout: repo.worktree }),
+      call("run", { commands: [node("S1", 600)] }),
+      call("run", {
         commands: [
           {
-            command: 'image.place',
-            params: { data: RED_PNG, name: 'Photo 2', x: 400, y: 0, width: 20, height: 20 },
+            command: "image.place",
+            params: { data: RED_PNG, name: "Photo 2", x: 400, y: 0, width: 20, height: 20 },
           },
         ],
       }),
       async () => {
         afterSecond = Bun.hash(await readFile(file)).toString();
       },
-      call('run', {
-        commands: [{ command: 'node.set', params: { ids: [999_999_999], name: 'x' } }],
+      call("run", {
+        commands: [{ command: "node.set", params: { ids: [999_999_999], name: "x" } }],
       }),
       async () => {
         expect(Bun.hash(await readFile(file)).toString()).toBe(afterSecond);
       },
-      call('run', { commands: [node('S3', 620)] }),
+      call("run", { commands: [node("S3", 620)] }),
       // A variable change goes to a one-off run, and the session continues from the copy.
-      call('run', {
+      call("run", {
         commands: [
           {
-            command: 'variable.create',
-            params: { collection: 'Tokens', name: 'late', type: 'number', value: 1 },
+            command: "variable.create",
+            params: { collection: "Tokens", name: "late", type: "number", value: 1 },
           },
         ],
       }),
-      call('run', { commands: [node('S4', 640)] }),
-      call('find', { kind: 'variable', name: 'late' }),
+      call("run", { commands: [node("S4", 640)] }),
+      call("find", { kind: "variable", name: "late" }),
     ]);
 
     expect(replies.map((reply) => reply.isError ?? false)).toEqual([
@@ -500,13 +496,13 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
       false,
       false,
     ]);
-    expect(replies[7]?.text).toContain('late');
+    expect(replies[7]?.text).toContain("late");
 
     const end = await documentOf(file);
     const names = Object.values(end.nodes).map((entry) => entry.name);
 
-    expect(names).toEqual(expect.arrayContaining(['S1', 'Photo 2', 'S3', 'S4']));
-    expect(end.variables?.variables?.map((variable) => variable.name)).toContain('late');
+    expect(names).toEqual(expect.arrayContaining(["S1", "Photo 2", "S3", "S4"]));
+    expect(end.variables?.variables?.map((variable) => variable.name)).toContain("late");
     expect(newIds(start, end).every((entry) => entry.client === 1024)).toBe(true);
     expect((await readRegistry(repo.commonDir))?.next).toBe(1025);
 
@@ -520,14 +516,14 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     }
 
     expect(
-      entries.some((name) => name.startsWith('branches/') || name.startsWith('versions/')),
+      entries.some((name) => name.startsWith("branches/") || name.startsWith("versions/")),
     ).toBe(false);
     expect(
-      (await Array.fromAsync(new Bun.Glob('container-*').scan(join(repo.temp, 'figkit')))).length,
+      (await Array.fromAsync(new Bun.Glob("container-*").scan(join(repo.temp, "figkit")))).length,
     ).toBe(0);
   }, 180_000);
 
-  test('an MCP session needs use, takes a worktree of the same repository, and switches', async () => {
+  test("an MCP session needs use, takes a worktree of the same repository, and switches", async () => {
     const repo = await makeRepo();
     const other = await makeRepo();
     const main = join(repo.main, DESIGN);
@@ -536,55 +532,55 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     // Tell the two copies apart.
     ok(
       figkit(repo, repo.worktree, [
-        'run',
-        JSON.stringify([{ command: 'node.set', params: { ids: [2], name: 'Branch card' } }]),
+        "run",
+        JSON.stringify([{ command: "node.set", params: { ids: [2], name: "Branch card" } }]),
       ]),
     );
 
     const replies = await session(repo, repo.main, [
-      call('find', { name: 'card' }),
-      call('use', { checkout: 'relative/path' }),
-      call('use', { checkout: other.worktree }),
-      call('use', { checkout: repo.worktree }),
-      call('find', { name: 'card' }),
-      call('use', { checkout: repo.main }),
-      call('find', { name: 'card' }),
+      call("find", { name: "card" }),
+      call("use", { checkout: "relative/path" }),
+      call("use", { checkout: other.worktree }),
+      call("use", { checkout: repo.worktree }),
+      call("find", { name: "card" }),
+      call("use", { checkout: repo.main }),
+      call("find", { name: "card" }),
     ]);
 
     expect(replies[0]).toEqual({
       isError: true,
-      text: 'call use with the absolute path of the checkout you were given',
+      text: "call use with the absolute path of the checkout you were given",
     });
     expect(replies[1]?.isError).toBe(true);
     expect(replies[2]?.isError).toBe(true);
-    expect(replies[2]?.text).toContain('is not a checkout of the repository');
-    expect(JSON.parse(replies[3]?.text ?? '')).toMatchObject({ file: copy, copy: 'branch' });
-    expect(replies[4]?.text).toContain('Branch card');
-    expect(JSON.parse(replies[5]?.text ?? '')).toMatchObject({ file: main, copy: 'main' });
-    expect(replies[6]?.text).not.toContain('Branch card');
+    expect(replies[2]?.text).toContain("is not a checkout of the repository");
+    expect(JSON.parse(replies[3]?.text ?? "")).toMatchObject({ file: copy, copy: "branch" });
+    expect(replies[4]?.text).toContain("Branch card");
+    expect(JSON.parse(replies[5]?.text ?? "")).toMatchObject({ file: main, copy: "main" });
+    expect(replies[6]?.text).not.toContain("Branch card");
   }, 120_000);
 
-  test('check guards what a copy may commit', async () => {
+  test("check guards what a copy may commit", async () => {
     const repo = await makeRepo();
     const copy = join(repo.worktree, DESIGN);
     const check = (cwd: string, extra: Record<string, string> = {}) =>
-      figkit(repo, cwd, ['check'], extra);
+      figkit(repo, cwd, ["check"], extra);
 
     // A main copy with a plain counter, a fresh branch copy and one written through figkit pass.
     expect(check(repo.main).code).toBe(0);
     expect(check(repo.worktree).code).toBe(0);
-    ok(figkit(repo, repo.worktree, ['run', everyKind('1')]));
-    expect(check(repo.worktree)).toMatchObject({ code: 0, stderr: '' });
+    ok(figkit(repo, repo.worktree, ["run", everyKind("1")]));
+    expect(check(repo.worktree)).toMatchObject({ code: 0, stderr: "" });
 
     // A plain layer id on a branch copy fails.
-    gitIn(repo.worktree, 'checkout', '--', DESIGN);
+    gitIn(repo.worktree, "checkout", "--", DESIGN);
     ok(
       figkit(
         repo,
         repo.worktree,
         [
-          'run',
-          JSON.stringify([{ command: 'node.create', params: { type: 'rectangle', name: 'Hand' } }]),
+          "run",
+          JSON.stringify([{ command: "node.create", params: { type: "rectangle", name: "Hand" } }]),
         ],
         {
           FIGKIT_FILE: copy,
@@ -596,24 +592,24 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
 
     expect(failed.code).toBe(1);
     expect(failed.stderr).toContain('layer rectangle "Hand"');
-    expect(failed.stderr).toContain('figkit use --prepare');
-    expect(failed.stderr).toContain('counter');
+    expect(failed.stderr).toContain("figkit use --prepare");
+    expect(failed.stderr).toContain("counter");
 
     // A plain variable or style id on a prepared branch copy fails.
-    gitIn(repo.worktree, 'checkout', '--', DESIGN);
-    ok(figkit(repo, repo.worktree, ['use', '--prepare']));
+    gitIn(repo.worktree, "checkout", "--", DESIGN);
+    ok(figkit(repo, repo.worktree, ["use", "--prepare"]));
     ok(
       figkit(
         repo,
         repo.worktree,
         [
-          'run',
+          "run",
           JSON.stringify([
             {
-              command: 'variable.create',
-              params: { collection: 'Tokens', name: 'hand', type: 'number', value: 1 },
+              command: "variable.create",
+              params: { collection: "Tokens", name: "hand", type: "number", value: 1 },
             },
-            { command: 'style.create', params: { type: 'paint', name: 'Hand', from: 2 } },
+            { command: "style.create", params: { type: "paint", name: "Hand", from: 2 } },
           ]),
         ],
         { FIGKIT_FILE: copy },
@@ -623,7 +619,7 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     expect(failed.code).toBe(1);
     expect(failed.stderr).toContain('variable "hand"');
     expect(failed.stderr).toContain('style "Hand"');
-    expect(failed.stderr).not.toContain('counter');
+    expect(failed.stderr).not.toContain("counter");
 
     // A main copy with a branch's counter fails.
     const mainFile = join(repo.main, DESIGN);
@@ -632,7 +628,7 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     await writeArchive(
       mainFile,
       archive.entries.map((entry) =>
-        entry.name === 'document.json'
+        entry.name === "document.json"
           ? {
               name: entry.name,
               data: setNextId(entryBytes(archive, entry.name), firstIdOf(1024)),
@@ -644,21 +640,21 @@ describe.skipIf(!hasCli)('branch copies against figcraft-cli', () => {
     failed = check(repo.main);
     expect(failed.code).toBe(1);
     expect(failed.stderr).toContain("the main copy still has a branch's counter");
-    gitIn(repo.main, 'checkout', '--', DESIGN);
+    gitIn(repo.main, "checkout", "--", DESIGN);
 
     // During "git merge main", new plain ids from main are known.
-    gitIn(repo.worktree, 'checkout', '--', DESIGN);
-    ok(figkit(repo, repo.main, ['run', everyKind('main')]));
-    gitIn(repo.main, 'commit', '-q', '-am', 'main design');
-    gitIn(repo.worktree, 'merge', '-q', '--no-ff', '--no-commit', 'main');
-    expect(existsSync(join(repo.commonDir, 'worktrees', 'wt', 'MERGE_HEAD'))).toBe(true);
-    expect(check(repo.worktree)).toMatchObject({ code: 0, stderr: '' });
+    gitIn(repo.worktree, "checkout", "--", DESIGN);
+    ok(figkit(repo, repo.main, ["run", everyKind("main")]));
+    gitIn(repo.main, "commit", "-q", "-am", "main design");
+    gitIn(repo.worktree, "merge", "-q", "--no-ff", "--no-commit", "main");
+    expect(existsSync(join(repo.commonDir, "worktrees", "wt", "MERGE_HEAD"))).toBe(true);
+    expect(check(repo.worktree)).toMatchObject({ code: 0, stderr: "" });
 
     // Outside a checkout it fails with the reason.
     const outside = check(directory);
 
     expect(outside.code).toBe(1);
-    expect(outside.stderr).toContain('not inside a git checkout');
+    expect(outside.stderr).toContain("not inside a git checkout");
   }, 180_000);
 });
 
@@ -675,19 +671,19 @@ async function session(
   cwd: string,
   steps: ({ name: string; args: unknown } | (() => Promise<void>))[],
 ): Promise<Reply[]> {
-  const child = Bun.spawn(['bun', CLI, 'mcp'], {
+  const child = Bun.spawn(["bun", CLI, "mcp"], {
     cwd,
-    stdin: 'pipe',
-    stdout: 'pipe',
-    stderr: 'ignore',
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "ignore",
     env: environment(repo),
   });
   const reader = child.stdout.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = "";
   const next = async (): Promise<Record<string, unknown>> => {
     for (;;) {
-      const newline = buffer.indexOf('\n');
+      const newline = buffer.indexOf("\n");
 
       if (newline >= 0) {
         const line = buffer.slice(0, newline);
@@ -700,7 +696,7 @@ async function session(
       const { value, done } = await reader.read();
 
       if (done) {
-        throw new Error('the server closed');
+        throw new Error("the server closed");
       }
 
       buffer += decoder.decode(value, { stream: true });
@@ -710,14 +706,14 @@ async function session(
   let id = 0;
 
   for (const step of steps) {
-    if (typeof step === 'function') {
+    if (typeof step === "function") {
       await step();
       continue;
     }
 
     id += 1;
     child.stdin.write(
-      `${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: step.name, arguments: step.args } })}\n`,
+      `${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name: step.name, arguments: step.args } })}\n`,
     );
     child.stdin.flush();
 
@@ -727,7 +723,7 @@ async function session(
 
     replies.push({
       isError: reply.result?.isError ?? false,
-      text: (reply.result?.content ?? []).map((part) => part.text).join('\n'),
+      text: (reply.result?.content ?? []).map((part) => part.text).join("\n"),
     });
   }
 

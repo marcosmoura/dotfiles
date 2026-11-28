@@ -17,7 +17,8 @@ import {
 const session = (extra: object = {}) => ({ time: { created: 0, updated: 50 }, ...extra });
 
 describe("statusOf", () => {
-  test("a running session runs", () => expect(statusOf(session({ outcome: "succeeded" }), true)).toBe("running"));
+  test("a running session runs", () =>
+    expect(statusOf(session({ outcome: "succeeded" }), true)).toBe("running"));
   test("success and idle are done", () => {
     expect(statusOf(session({ outcome: "succeeded" }), false)).toBe("done");
     expect(statusOf({ time: { created: 0, updated: 5, idle: 5 } }, false)).toBe("done");
@@ -27,12 +28,15 @@ describe("statusOf", () => {
     expect(statusOf(session({ outcome: "interrupted" }), false)).toBe("stopped");
   });
   test("busy after the last idle runs, even with an old outcome", () => {
-    expect(statusOf({ outcome: "succeeded", time: { created: 0, updated: 9, busy: 8, idle: 5 } }, false)).toBe(
-      "running",
-    );
-    expect(statusOf({ outcome: "succeeded", time: { created: 0, updated: 9, busy: 3, idle: 5 } }, false)).toBe("done");
+    expect(
+      statusOf({ outcome: "succeeded", time: { created: 0, updated: 9, busy: 8, idle: 5 } }, false),
+    ).toBe("running");
+    expect(
+      statusOf({ outcome: "succeeded", time: { created: 0, updated: 9, busy: 3, idle: 5 } }, false),
+    ).toBe("done");
   });
-  test("a session not yet started counts as running", () => expect(statusOf(session(), false)).toBe("running"));
+  test("a session not yet started counts as running", () =>
+    expect(statusOf(session(), false)).toBe("running"));
 });
 
 test("endOf prefers the idle time", () => {
@@ -43,24 +47,48 @@ test("endOf prefers the idle time", () => {
 
 test("tally", () =>
   expect(
-    tally([{ status: "running" }, { status: "done" }, { status: "done" }, { status: "failed" }, { status: "stopped" }]),
+    tally([
+      { status: "running" },
+      { status: "done" },
+      { status: "done" },
+      { status: "failed" },
+      { status: "stopped" },
+    ]),
   ).toEqual({ run: 1, done: 2, err: 1, stopped: 1 }));
 
 test("axisEnd", () => {
   expect(axisEnd([])).toBe(0);
-  expect(axisEnd([{ start: 0, end: 40 }, { start: 10, end: 30 }])).toBe(40);
-  expect(axisEnd([{ start: 0, end: 20 }, { start: 50, end: null }])).toBe(50);
+  expect(
+    axisEnd([
+      { start: 0, end: 40 },
+      { start: 10, end: 30 },
+    ]),
+  ).toBe(40);
+  expect(
+    axisEnd([
+      { start: 0, end: 20 },
+      { start: 50, end: null },
+    ]),
+  ).toBe(50);
 });
 
 describe("treeOrder", () => {
-  const s = (id: string, created: number, parentID?: string) => ({ id, parentID, time: { created } });
+  const s = (id: string, created: number, parentID?: string) => ({
+    id,
+    parentID,
+    time: { created },
+  });
   test("children follow their parent, in spawn order", () => {
-    const out = treeOrder([s("b", 2, "root"), s("a1", 3, "a"), s("a", 1, "root"), s("a2", 4, "a")], "root");
+    const out = treeOrder(
+      [s("b", 2, "root"), s("a1", 3, "a"), s("a", 1, "root"), s("a2", 4, "a")],
+      "root",
+    );
     expect(out.map((n) => `${n.session.id}:${n.depth}`)).toEqual(["a:0", "a1:1", "a2:1", "b:0"]);
   });
   test("an orphan counts as the root's", () =>
     expect(treeOrder([s("x", 1, "gone")], "root").map((n) => n.depth)).toEqual([0]));
-  test("a cycle does not loop", () => expect(treeOrder([s("a", 1, "b"), s("b", 2, "a")], "root")).toEqual([]));
+  test("a cycle does not loop", () =>
+    expect(treeOrder([s("a", 1, "b"), s("b", 2, "a")], "root")).toEqual([]));
 });
 
 test("fmtClock", () => {
@@ -101,9 +129,13 @@ test("prettyModel", () => {
 test("contextOf reads the last assistant message with tokens", () => {
   const t = (input: number) => ({ input, output: 1, reasoning: 2, cache: { read: 10, write: 3 } });
   expect(contextOf([])).toBeNull();
-  expect(contextOf([{ type: "assistant", tokens: t(5) }, { type: "assistant", tokens: t(100) }, { type: "user" }])).toBe(
-    116,
-  );
+  expect(
+    contextOf([
+      { type: "assistant", tokens: t(5) },
+      { type: "assistant", tokens: t(100) },
+      { type: "user" },
+    ]),
+  ).toBe(116);
 });
 
 describe("lanes", () => {
@@ -122,12 +154,29 @@ describe("lanes", () => {
     ]);
   });
   test("every lane is as wide as the axis", () => {
-    for (const l of lanes([{ start: 0, end: 1 }, { start: 3, end: 7 }, { start: 9, end: 9 }], 9, 13))
+    for (const l of lanes(
+      [
+        { start: 0, end: 1 },
+        { start: 3, end: 7 },
+        { start: 9, end: 9 },
+      ],
+      9,
+      13,
+    ))
       expect(l.before + l.bar + l.after).toBe(13);
   });
   test("an empty list has no lanes", () => expect(lanes([], 10, 10)).toEqual([]));
   test("one cell still draws a bar", () =>
-    expect(lanes([{ start: 0, end: 5 }, { start: 5, end: 10 }], 10, 1)).toEqual([
+    expect(
+      lanes(
+        [
+          { start: 0, end: 5 },
+          { start: 5, end: 10 },
+        ],
+        10,
+        1,
+      ),
+    ).toEqual([
       { before: 0, bar: 1, after: 0 },
       { before: 0, bar: 1, after: 0 },
     ]));
@@ -135,5 +184,6 @@ describe("lanes", () => {
     const out = lanes([{ start: 0, end: 20 }], 10, 10);
     expect(out).toEqual([{ before: 0, bar: 10, after: 0 }]);
   });
-  test("no room draws nothing", () => expect(lanes([{ start: 0, end: 1 }], 1, 0)).toEqual([{ before: 0, bar: 0, after: 0 }]));
+  test("no room draws nothing", () =>
+    expect(lanes([{ start: 0, end: 1 }], 1, 0)).toEqual([{ before: 0, bar: 0, after: 0 }]));
 });

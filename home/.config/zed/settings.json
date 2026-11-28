@@ -10,62 +10,62 @@
   "go_to_definition_fallback": "find_all_references",
   "diagnostics": {
     "lsp_pull_diagnostics": {
-      "enabled": true,
-    },
+      "enabled": true
+    }
   },
   "semantic_tokens": "combined",
   "enable_language_server": true,
   "git": {
     "inline_blame": {
       "location": "inline",
-      "show_commit_summary": true,
-    },
+      "show_commit_summary": true
+    }
   },
   "code_lens": "on",
   "inlay_hints": {
     "show_other_hints": false,
     "show_parameter_hints": false,
     "show_type_hints": false,
-    "enabled": true,
+    "enabled": true
   },
   "active_pane_modifiers": {
-    "border_size": 0,
+    "border_size": 0
   },
   "agent": {
     "tool_permissions": {
       "default": "allow",
-      "tools": {},
+      "tools": {}
     },
     "default_model": {
       "effort": "high",
       "enable_thinking": true,
       "model": "go/deepseek-v4.1-flash",
-      "provider": "opencode",
+      "provider": "opencode"
     },
     "favorite_models": [
       {
         "effort": "high",
         "enable_thinking": true,
         "model": "go/deepseek-v4.1-flash",
-        "provider": "opencode",
+        "provider": "opencode"
       },
       {
         "effort": "high",
         "enable_thinking": true,
         "model": "go/glm-5.3-flash",
-        "provider": "opencode",
-      },
+        "provider": "opencode"
+      }
     ],
     "model_parameters": [],
     "play_sound_when_agent_done": "always",
-    "show_turn_stats": true,
+    "show_turn_stats": true
   },
   "agent_buffer_font_family": "Maple Mono NF",
   "agent_buffer_font_size": 17,
   "agent_servers": {
     "claude-acp": {
-      "type": "registry",
-    },
+      "type": "registry"
+    }
   },
   "agent_ui_font_family": "Maple Mono NF",
   "agent_ui_font_size": 16,
@@ -73,14 +73,14 @@
   "auto_indent_on_paste": true,
   "auto_install_extensions": {
     "html": true,
-    "oxc": true,
+    "oxc": true
   },
   "base_keymap": "SublimeText",
   "buffer_font_family": "Maple Mono NF",
   "buffer_font_size": 17,
   "buffer_font_weight": 450,
   "buffer_line_height": {
-    "custom": 1.75,
+    "custom": 1.75
   },
   "cli_default_open_behavior": "new_window",
   "code_actions_on_format": {
@@ -89,11 +89,11 @@
     "source.fixAll.oxc": true,
     "source.fixAll.stylelint": true,
     "source.fixAll.ts": true,
-    "source.removeUnusedImports": true,
+    "source.removeUnusedImports": true
   },
   "colorize_brackets": true,
   "completions": {
-    "words": "disabled",
+    "words": "disabled"
   },
   "current_line_highlight": "all",
   "cursor_blink": true,
@@ -101,23 +101,23 @@
   "edit_predictions": {
     "mode": "subtle",
     "allow_data_collection": "no",
-    "provider": "copilot",
+    "provider": "copilot"
   },
   "ensure_final_newline_on_save": true,
   "file_types": {
     "json": [".prettierrc"],
-    "shellscript": [".ssh-config", "yabairc"],
+    "shellscript": [".ssh-config", "yabairc"]
   },
   "format_on_save": "on",
   "git_commit_buffer_font_size": 16,
   "git_panel": {
     "default_width": 400,
     "dock": "left",
-    "file_icons": true,
+    "file_icons": true
   },
   "icon_theme": "Catppuccin Mocha",
   "indent_guides": {
-    "enabled": true,
+    "enabled": true
   },
   "language_models": {
     "opencode": {
@@ -130,7 +130,7 @@
           "name": "deepseek-v4.1-flash",
           "protocol": "openai_chat",
           "reasoning_effort_levels": ["low", "high", "max"],
-          "subscription": "go",
+          "subscription": "go"
         },
         {
           "display_name": "GLM-5.3 Flash",
@@ -140,10 +140,10 @@
           "name": "glm-5.3-flash",
           "protocol": "openai_chat",
           "reasoning_effort_levels": ["low", "high", "max"],
-          "subscription": "go",
-        },
-      ],
-    },
+          "subscription": "go"
+        }
+      ]
+    }
   },
   "linked_edits": true,
   "lsp": {
@@ -151,24 +151,24 @@
       "settings": {
         "typescript": {
           "updateImportsOnFileMove": {
-            "enabled": "always",
-          },
+            "enabled": "always"
+          }
         },
         "javascript": {
           "updateImportsOnFileMove": {
-            "enabled": "always",
-          },
-        },
+            "enabled": "always"
+          }
+        }
       },
-      "enable_lsp_tasks": true,
+      "enable_lsp_tasks": true
     },
     "oxfmt": {
       "initialization_options": {
         "settings": {
           "fmt.configPath": null,
-          "run": "onSave",
-        },
-      },
+          "run": "onSave"
+        }
+      }
     },
     "oxlint": {
       "initialization_options": {
@@ -177,25 +177,25 @@
           "disableNestedConfig": false,
           "fixKind": "safe_fix",
           "run": "onType",
-          "unusedDisableDirectives": "deny",
-        },
-      },
-    },
+          "unusedDisableDirectives": "deny"
+        }
+      }
+    }
   },
   "markdown_preview": {
     "code_font_family": "Maple Mono NF",
     "font_family": "Hanken Grotesk",
-    "font_size": 18,
+    "font_size": 18
   },
   "minimap": {
-    "show": "never",
+    "show": "never"
   },
   "multi_cursor_modifier": "cmd_or_ctrl",
   "node": {
-    "npm_path": "pnpm",
+    "npm_path": "pnpm"
   },
   "outline_panel": {
-    "button": false,
+    "button": false
   },
   "project_panel": {
     "auto_fold_dirs": false,
@@ -207,28 +207,28 @@
     "hide_root": false,
     "indent_size": 24,
     "scrollbar": {
-      "show": "system",
+      "show": "system"
     },
     "show_diagnostics": "all",
-    "sticky_scroll": false,
+    "sticky_scroll": false
   },
   "remove_trailing_whitespace_on_save": true,
   "show_edit_predictions": true,
   "show_whitespaces": "trailing",
   "soft_wrap": "none",
   "sticky_scroll": {
-    "enabled": false,
+    "enabled": false
   },
   "tab_size": 2,
   "tabs": {
     "file_icons": true,
     "git_status": true,
-    "show_diagnostics": "all",
+    "show_diagnostics": "all"
   },
   "telemetry": {
     "anthropic_retention": false,
     "diagnostics": false,
-    "metrics": false,
+    "metrics": false
   },
   "terminal": {
     "blinking": "on",
@@ -238,13 +238,13 @@
     "font_weight": 450,
     "font_family": "Maple Mono NF",
     "line_height": {
-      "custom": 1.53,
+      "custom": 1.53
     },
     "max_scroll_history_lines": 9999999,
     "minimum_contrast": 0,
     "toolbar": {
-      "breadcrumbs": false,
-    },
+      "breadcrumbs": false
+    }
   },
   "theme": "Catppuccin Mocha (Blur) [Heavy]",
   "theme_overrides": {
@@ -277,23 +277,23 @@
       "terminal.ansi.dim_blue": "#89b4fa",
       "terminal.ansi.dim_magenta": "#f5c2e7",
       "terminal.ansi.dim_cyan": "#94e2d5",
-      "terminal.ansi.dim_white": "#a6adc8",
-    },
+      "terminal.ansi.dim_white": "#a6adc8"
+    }
   },
   "title_bar": {
     "show_onboarding_banner": false,
     "show_sign_in": false,
     "show_user_menu": false,
     "show_user_picture": true,
-    "show_worktree_name": true,
+    "show_worktree_name": true
   },
   "toolbar": {
     "breadcrumbs": false,
-    "quick_actions": false,
+    "quick_actions": false
   },
   "ui_font_family": "Maple Mono NF",
   "ui_font_size": 16,
   "ui_font_weight": 450,
   "window_title_format": "${separator}${relativePath}",
-  "wrap_guides": [100],
+  "wrap_guides": [100]
 }

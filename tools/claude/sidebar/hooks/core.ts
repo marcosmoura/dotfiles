@@ -1,5 +1,5 @@
 // Pure helpers for the sidebar: formatting, the bars' geometry, and how raw readings become state.
-import type { AgentInfo, SessionContextBreakdown, SessionUsage, Settings } from 'claude-code';
+import type { AgentInfo, SessionContextBreakdown, SessionUsage, Settings } from "claude-code";
 
 import type {
   Agent,
@@ -11,7 +11,7 @@ import type {
   Status,
   Tokens,
   Usage,
-} from '../types';
+} from "../types";
 
 // ---------------------------------------------------------------- tokens
 
@@ -39,16 +39,16 @@ export const tokenRate = (t: Tokens, ms: number) =>
 /** `claude-fable-5-2` reads `Fable 5.2`; a name that is no id is kept as it is. */
 export const prettyModel = (id: string) => {
   const parts = id
-    .replace(/\[.*\]$/, '')
-    .replace(/^claude-/, '')
-    .replace(/-\d{8}$/, '')
-    .split('-')
+    .replace(/\[.*\]$/, "")
+    .replace(/^claude-/, "")
+    .replace(/-\d{8}$/, "")
+    .split("-")
     .filter(Boolean);
   const words = parts
     .filter((p) => !/^\d+$/.test(p))
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1));
-  const version = parts.filter((p) => /^\d+$/.test(p)).join('.');
-  return [...words, version, /\[1m\]$/i.test(id) ? '1M' : ''].filter(Boolean).join(' ');
+  const version = parts.filter((p) => /^\d+$/.test(p)).join(".");
+  return [...words, version, /\[1m\]$/i.test(id) ? "1M" : ""].filter(Boolean).join(" ");
 };
 
 /** `950`, `82K`, `1.0M`. */
@@ -72,14 +72,14 @@ export const fmtClock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const mm = String(Math.floor((s % 3600) / 60));
-  const ss = String(s % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${mm.padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${mm.padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
 };
 
 /** The time left until a reset: `<1m`, `25m`, `2h 10m`, `1d 13h`. */
 export const fmtLeft = (ms: number) => {
   const m = Math.floor(Math.max(0, ms) / 60_000);
-  if (m < 1) return '<1m';
+  if (m < 1) return "<1m";
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   return h < 24 ? `${h}h ${m % 60}m` : `${Math.floor(h / 24)}d ${h % 24}h`;
@@ -88,34 +88,34 @@ export const fmtLeft = (ms: number) => {
 export const fmtUsd = (usd: number) => `$${usd.toFixed(2)}`;
 
 /** One line: runs of whitespace, line breaks included, become one space. */
-export const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+export const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** Cuts to `max` cells, the last one an ellipsis when anything was cut. */
 export const shorten = (s: string, max: number) => {
   const chars = [...s];
   if (chars.length <= max) return s;
-  return max <= 1 ? '…' : `${chars.slice(0, max - 1).join('')}…`;
+  return max <= 1 ? "…" : `${chars.slice(0, max - 1).join("")}…`;
 };
 
 const MODES: [RegExp, string][] = [
-  [/plan mode/i, 'plan'],
-  [/accept edits/i, 'acceptEdits'],
-  [/auto mode/i, 'auto'],
-  [/bypass permissions/i, 'bypassPermissions'],
+  [/plan mode/i, "plan"],
+  [/accept edits/i, "acceptEdits"],
+  [/auto mode/i, "auto"],
+  [/bypass permissions/i, "bypassPermissions"],
 ];
 
 /** The permission mode Claude Code's own hint line names (as after a shift+tab), when it names one. */
 export const modeIn = (hint: string) => MODES.find(([pattern]) => pattern.test(hint))?.[1];
 
 /** A permission mode in words: `acceptEdits` reads `accept edits`. */
-export const modeLabel = (mode: string) => mode.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+export const modeLabel = (mode: string) => mode.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
 /** The theme colour a rate limit's figure is drawn in. */
 export const level = (percent: number) =>
-  percent >= 90 ? 'error' : percent >= 75 ? 'warning' : 'text';
+  percent >= 90 ? "error" : percent >= 75 ? "warning" : "text";
 
 /** The theme colour a context fill is drawn in once it needs attention: orange past 65%, red past 85%. */
-export const alarm = (percent: number) => (percent > 85 ? 'error' : percent > 65 ? 'claude' : null);
+export const alarm = (percent: number) => (percent > 85 ? "error" : percent > 65 ? "claude" : null);
 
 // ---------------------------------------------------------------- bars
 
@@ -173,8 +173,8 @@ export const lanes = (list: readonly Agent[], now: number, width: number) => {
 
 /** The engine's usage figures as the sidebar keeps them; a reset time it cannot parse is dropped. */
 export const usageOf = (
-  u: Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>,
-): Omit<Usage, 'startedAt'> => ({
+  u: Pick<SessionUsage, "context" | "rateLimits" | "cost">,
+): Omit<Usage, "startedAt"> => ({
   tokens: u.context.tokens ?? null,
   window: u.context.window,
   percent: u.context.percent ?? null,
@@ -188,13 +188,13 @@ export const usageOf = (
 /** What fills the window, by category: the free space, the compaction reserve and empty rows left out. */
 export const breakdownOf = (b: SessionContextBreakdown): Breakdown => ({
   categories: b.categories
-    .filter((c) => c.kind === 'used' && c.tokens > 0)
+    .filter((c) => c.kind === "used" && c.tokens > 0)
     .map((c) => ({ name: c.name, tokens: c.tokens })),
   compactAt: b.isAutoCompactEnabled ? (b.autoCompactThreshold ?? null) : null,
 });
 
 const objectOf = (v: unknown): Record<string, unknown> =>
-  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
 /** The sandbox as the merged settings configure it; what a key leaves unset is Claude Code's default. */
 export const sandboxOf = (settings: Settings): Sandbox => {
@@ -218,12 +218,12 @@ export const fableOf = (reply: string) => {
       .map(objectOf)
       .find(
         (l) =>
-          l.kind === 'weekly_scoped' &&
-          String(objectOf(objectOf(l.scope).model).display_name ?? '')
+          l.kind === "weekly_scoped" &&
+          String(objectOf(objectOf(l.scope).model).display_name ?? "")
             .toLowerCase()
-            .includes('fable'),
+            .includes("fable"),
       );
-    return typeof limit?.percent === 'number' ? limit.percent : null;
+    return typeof limit?.percent === "number" ? limit.percent : null;
   } catch {
     return null;
   }
@@ -232,7 +232,7 @@ export const fableOf = (reply: string) => {
 /** What the store keeps of the last asking, the figure and when; null where it holds nothing of the kind. */
 export const keptFable = (value: unknown): { percent: number | null; at: number } | null => {
   const kept = objectOf(value);
-  return typeof kept.at === 'number' && (kept.percent === null || typeof kept.percent === 'number')
+  return typeof kept.at === "number" && (kept.percent === null || typeof kept.percent === "number")
     ? { percent: kept.percent, at: kept.at }
     : null;
 };
@@ -246,10 +246,10 @@ export const changesOf = (shortstat: string): Changes => ({
   removed: sum(shortstat, /(\d+) deletion/g),
 });
 
-const baseName = (path: string) => path.split('/').filter(Boolean).pop() ?? path;
+const baseName = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
 
 /** The Powerline glyph for a git branch, which a Nerd Font draws. */
-export const BRANCH_ICON = '\uE0A0';
+export const BRANCH_ICON = "\uE0A0";
 
 /**
  * Where the session works: the project's name, the linked worktree's when it is in one, and the
@@ -260,15 +260,15 @@ export const BRANCH_ICON = '\uE0A0';
 export const whereOf = (
   revParse: string | null,
   root: string,
-): Pick<Local, 'project' | 'worktree' | 'branch'> => {
-  const [top, common, head] = (revParse ?? '').split('\n');
-  if (!top || !common) return { project: baseName(root), worktree: '', branch: '' };
+): Pick<Local, "project" | "worktree" | "branch"> => {
+  const [top, common, head] = (revParse ?? "").split("\n");
+  if (!top || !common) return { project: baseName(root), worktree: "", branch: "" };
   // A linked worktree keeps its git directory under the main tree's `.git`.
-  const main = common.endsWith('/.git') ? common.slice(0, -'/.git'.length) : top;
+  const main = common.endsWith("/.git") ? common.slice(0, -"/.git".length) : top;
   return {
     project: baseName(main),
-    worktree: main === top ? '' : baseName(top),
-    branch: head && head !== 'HEAD' ? head : '',
+    worktree: main === top ? "" : baseName(top),
+    branch: head && head !== "HEAD" ? head : "",
   };
 };
 
@@ -278,7 +278,7 @@ export const whereOf = (
 const KEPT_PROMPTS = 200;
 
 /** The id a row has while the conversation has not given it one. */
-const NO_ID = 'placeholder';
+const NO_ID = "placeholder";
 
 /**
  * What tells a row of the conversation, whichever way it is named: the transcript draws a typed
@@ -356,22 +356,22 @@ export const newAgent = (a: {
   title: clean(a.title) || a.type,
   type: a.type,
   model: a.model,
-  effort: '',
+  effort: "",
   context: null,
-  status: 'running',
+  status: "running",
   spawnedAt: a.now,
   endedAt: null,
 });
 
 const field = (value: unknown, key: string): unknown =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined;
 const textAt = (value: unknown, key: string) => {
   const found = field(value, key);
-  return typeof found === 'string' ? found : undefined;
+  return typeof found === "string" ? found : undefined;
 };
 const numberAt = (value: unknown, key: string) => {
   const found = field(value, key);
-  return typeof found === 'number' && Number.isFinite(found) ? found : undefined;
+  return typeof found === "number" && Number.isFinite(found) ? found : undefined;
 };
 
 /**
@@ -380,16 +380,16 @@ const numberAt = (value: unknown, key: string) => {
  * together, as the session's own context is counted). Null for any other row, and for a response
  * that reports no input.
  */
-export const lastResponseOf = (row: string): Pick<Agent, 'effort' | 'context'> | null => {
+export const lastResponseOf = (row: string): Pick<Agent, "effort" | "context"> | null => {
   try {
     const said = objectOf(JSON.parse(row));
     const usage = objectOf(said.message).usage;
     const context =
-      (numberAt(usage, 'input_tokens') ?? 0) +
-      (numberAt(usage, 'cache_read_input_tokens') ?? 0) +
-      (numberAt(usage, 'cache_creation_input_tokens') ?? 0);
-    return said.type === 'assistant' && context > 0
-      ? { effort: textAt(said, 'effort') ?? '', context }
+      (numberAt(usage, "input_tokens") ?? 0) +
+      (numberAt(usage, "cache_read_input_tokens") ?? 0) +
+      (numberAt(usage, "cache_creation_input_tokens") ?? 0);
+    return said.type === "assistant" && context > 0
+      ? { effort: textAt(said, "effort") ?? "", context }
       : null;
   } catch {
     return null;
@@ -398,18 +398,18 @@ export const lastResponseOf = (row: string): Pick<Agent, 'effort' | 'context'> |
 
 /** How many subagents run, are done, and ended any other way (failed, or stopped). */
 export const tally = (list: readonly Agent[]) => ({
-  run: list.filter((a) => a.status === 'running').length,
-  done: list.filter((a) => a.status === 'done').length,
-  err: list.filter((a) => a.status === 'failed' || a.status === 'stopped').length,
+  run: list.filter((a) => a.status === "running").length,
+  done: list.filter((a) => a.status === "done").length,
+  err: list.filter((a) => a.status === "failed" || a.status === "stopped").length,
 });
 
 /** An agent type's own name, in lower case: `explore`, and `code-reviewer` for `feature-dev:code-reviewer`. */
-export const agentType = (type: string) => (type.split(':').pop() ?? type).toLowerCase();
+export const agentType = (type: string) => (type.split(":").pop() ?? type).toLowerCase();
 
-const LIVE = new Set(['pending', 'running', 'waiting']);
-const ENDED: Record<string, Status> = { completed: 'done', failed: 'failed', killed: 'stopped' };
+const LIVE = new Set(["pending", "running", "waiting"]);
+const ENDED: Record<string, Status> = { completed: "done", failed: "failed", killed: "stopped" };
 
-type Listed = Pick<AgentInfo, 'id' | 'description' | 'type' | 'status' | 'name'>;
+type Listed = Pick<AgentInfo, "id" | "description" | "type" | "status" | "name">;
 
 /**
  * The cards brought in line with the engine's own list: a live agent the sidebar never saw spawn
@@ -419,15 +419,15 @@ type Listed = Pick<AgentInfo, 'id' | 'description' | 'type' | 'status' | 'name'>
 export const merge = (cards: Agent[], listed: readonly Listed[], now: number): Agent[] => {
   let hasChanged = false;
   const next = cards.map((card) => {
-    const ended = ENDED[listed.find((a) => a.id === card.id)?.status ?? ''];
-    if (card.status !== 'running' || ended === undefined) return card;
+    const ended = ENDED[listed.find((a) => a.id === card.id)?.status ?? ""];
+    if (card.status !== "running" || ended === undefined) return card;
     hasChanged = true;
     return { ...card, status: ended, endedAt: now };
   });
   for (const a of listed) {
     if (!LIVE.has(a.status) || cards.some((c) => c.id === a.id)) continue;
     hasChanged = true;
-    next.push(newAgent({ id: a.id, title: a.description, type: a.name ?? a.type, model: '', now }));
+    next.push(newAgent({ id: a.id, title: a.description, type: a.name ?? a.type, model: "", now }));
   }
   return hasChanged ? next : cards;
 };
@@ -442,29 +442,29 @@ export const imagesIn = (text: string) => [
 /** A picture as cells: each an upper half block, its ink the pixel above and its ground the one below. */
 export type Thumb = { columns: number; rows: number; cells: string };
 
-const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /** Bytes as standard padded base64. */
 export const toBase64 = (bytes: Uint8Array) => {
-  let out = '';
+  let out = "";
   for (let i = 0; i < bytes.length; i += 3) {
     const n = ((bytes[i] ?? 0) << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
     out +=
-      (BASE64[n >> 18] ?? '') +
-      (BASE64[(n >> 12) & 63] ?? '') +
-      (i + 1 < bytes.length ? (BASE64[(n >> 6) & 63] ?? '') : '=') +
-      (i + 2 < bytes.length ? (BASE64[n & 63] ?? '') : '=');
+      (BASE64[n >> 18] ?? "") +
+      (BASE64[(n >> 12) & 63] ?? "") +
+      (i + 1 < bytes.length ? (BASE64[(n >> 6) & 63] ?? "") : "=") +
+      (i + 2 < bytes.length ? (BASE64[n & 63] ?? "") : "=");
   }
   return out;
 };
 
 /** The bytes a standard base64 string holds. */
 export const fromBase64 = (text: string) => {
-  const clean = text.replace(/[^A-Za-z0-9+/]/g, '');
+  const clean = text.replace(/[^A-Za-z0-9+/]/g, "");
   const bytes = new Uint8Array(Math.floor((clean.length * 3) / 4));
   for (let i = 0, o = 0; i < clean.length; i += 4) {
     const n = [0, 1, 2, 3].reduce(
-      (acc, k) => (acc << 6) | Math.max(0, BASE64.indexOf(clean[i + k] ?? 'A')),
+      (acc, k) => (acc << 6) | Math.max(0, BASE64.indexOf(clean[i + k] ?? "A")),
       0,
     );
     for (const shift of [16, 8, 0]) if (o < bytes.length) bytes[o++] = (n >> shift) & 255;
@@ -532,7 +532,7 @@ export const tileOf = (
 
 /** A path with the person's home folder told as `~`. */
 export const tilde = (path: string, home: string) =>
-  home !== '' && (path === home || path.startsWith(`${home}/`))
+  home !== "" && (path === home || path.startsWith(`${home}/`))
     ? `~${path.slice(home.length)}`
     : path;
 

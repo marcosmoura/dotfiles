@@ -111,45 +111,31 @@ presets = [
 name = "files"
 layout = "grid"
 screen = "secondary"
-rules = [
-  { app_id = "com.apple.finder" },
-]
+rules = [{ app_id = "com.apple.finder" }]
 
 [[workspaces]]
 name = "terminal"
 layout = "master"
 screen = "main"
-rules = [
-  { app_id = "com.mitchellh.ghostty" },
-  { app_id = "com.apple.dt.Devices" },
-]
+rules = [{ app_id = "com.mitchellh.ghostty" }, { app_id = "com.apple.dt.Devices" }]
 
 [[workspaces]]
 name = "coding"
 layout = "grid"
 screen = "main"
-rules = [
-  { app_id = "dev.zed.Zed" },
-  { app_id = "com.microsoft.VSCode" },
-]
+rules = [{ app_id = "dev.zed.Zed" }, { app_id = "com.microsoft.VSCode" }]
 
 [[workspaces]]
 name = "browser"
 layout = "monocle"
 screen = "secondary"
-rules = [
-  { app_id = "at.studio.AsideBrowser" },
-  { app_id = "com.apple.Safari" },
-]
+rules = [{ app_id = "at.studio.AsideBrowser" }, { app_id = "com.apple.Safari" }]
 
 [[workspaces]]
 name = "design"
 layout = "monocle"
 screen = "secondary"
-rules = [
-  { app_id = "com.figma.Desktop" },
-  { app_id = "ai.storyteller.figcraft" },
-]
+rules = [{ app_id = "com.figma.Desktop" }, { app_id = "ai.storyteller.figcraft" }]
 
 [[workspaces]]
 name = "communication"
