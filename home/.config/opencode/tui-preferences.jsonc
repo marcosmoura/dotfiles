@@ -5,8 +5,8 @@
 {
   "magic-context": {
     "header": {
-      "label": "Context",
+      "label": "Context"
     },
-    "collapsed": true,
-  },
+    "collapsed": true
+  }
 }

@@ -1,35 +1,24 @@
 {
-  "model": "anthropic/claude-opus-5-5",
+  "model": "opencode-go/deepseek-v4.1-flash",
 
   "agents": {
     "title": {
-      "model": "anthropic/claude-haiku-5-5#low",
+      "model": "opencode-go/deepseek-v4.1-flash#low",
     },
-
-    "plan": {},
-
+    "plan": {
+      "model": "opencode-go/deepseek-v4.1-flash#high",
+    },
     "build": {
-      "model": "anthropic/claude-opus-5-5#high",
+      "model": "opencode-go/deepseek-v4.1-flash#high",
     },
-
-    "explore": {},
-
+    "explore": {
+      "model": "opencode-go/deepseek-v4.1-flash#low",
+    },
     "compaction": {
-      "model": "anthropic/claude-opus-5-5#high",
+      "model": "opencode-go/deepseek-v4.1-flash#high",
     },
-
-    "general": {},
-    "explorer": {
-      "model": "anthropic/claude-haiku-5-5#low",
-    },
-    "worker": {
-      "model": "anthropic/claude-sonnet-5-5#high",
-    },
-    "reviewer": {
-      "model": "anthropic/claude-opus-5-5#high",
-    },
-    "spec-reviewer": {
-      "model": "anthropic/claude-opus-5-5#high",
+    "general": {
+      "model": "opencode-go/deepseek-v4.1-flash#high",
     },
   },
 
@@ -89,11 +78,6 @@
     { "action": "read", "resource": "~/.codex/auth.json", "effect": "deny" },
     { "action": "read", "resource": "~/.config/opencode/service.json", "effect": "deny" },
 
-    // Shell commands run through the opencode-sandbox plugin (see sandbox.json) while it can
-    // wrap them. In permissive mode a command runs unsandboxed if setup fails, so the
-    // exceptions below still apply, but filesystem and network isolation do not.
-    { "action": "shell", "resource": "*", "effect": "allow" },
-
     // Exceptions to the allows above.
     { "action": "shell", "resource": "*.secrets*", "effect": "deny" },
     { "action": "shell", "resource": "*.ssh/*", "effect": "deny" },
@@ -114,11 +98,9 @@
   ],
 
   "plugins": [
+    "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/model-profiles",
     "~/Projects/dotfiles/tools/opencode/subagents",
-    // Pinned: it is the shell sandbox, so a new release should be a deliberate update.
-    "opencode-sandbox@0.7.0",
-    "@cortexkit/opencode-magic-context",
     {
       "package": "opencode-tps-meter",
       "options": {

@@ -1,31 +1,5 @@
 {
   "profiles": {
-    "openai": {
-      "description": "OpenAI Models",
-      "color": "#10a37f",
-      "model": "openai/gpt-6.1-sol#medium",
-      "agents": {
-        "title": {
-          "model": "openai/gpt-6-luna#low",
-        },
-        "plan": {
-          "model": "openai/gpt-6.1-sol#medium",
-        },
-        "build": {
-          "model": "openai/gpt-6.1-terra#medium",
-        },
-        "explore": {
-          "model": "openai/gpt-6-luna#low",
-        },
-        "compaction": {
-          "model": "openai/gpt-6.1-sol#medium",
-        },
-        "general": {
-          "model": "openai/gpt-6.1-sol#medium",
-        },
-      },
-    },
-
     "opencode-free": {
       "description": "Free OpenCode models",
       "color": "#fab283",
@@ -138,32 +112,6 @@
         },
         "compaction": {
           "model": "claude-agent/opus#high",
-        },
-        "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
-      },
-    },
-
-    "mixed-openai": {
-      "description": "Sol for orchestration, DeepSeek for implementation",
-      "color": "#63c3ac",
-      "model": "openai/gpt-6.1-sol#medium",
-      "agents": {
-        "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "plan": {
-          "model": "openai/gpt-6.1-sol#medium",
-        },
-        "build": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
-        "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "compaction": {
-          "model": "openai/gpt-6.1-sol#high",
         },
         "general": {
           "model": "opencode-go/deepseek-v4.1-flash#high",
