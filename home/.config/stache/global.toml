@@ -6,7 +6,7 @@ exec_on_startup = []
 # Logging behavior for the host.
 [logging]
 # Whether the host includes development-only detail in its records.
-debug = false
+debug = true
 
 # Minimum severity the host writes.
 level = "debug"
