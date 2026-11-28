@@ -19,6 +19,60 @@ step "OpenCode model-profiles plugin"
 step "OpenCode subagents plugin"
 (cd "$ROOT/tools/opencode/subagents" && pnpm install --frozen-lockfile)
 
+step "OpenCode Magic Context sidebar layout"
+mc_patch="$ROOT/tools/opencode/magic-context-sidebar/patch"
+"$mc_patch" ||
+  warn "Magic Context's sidebar is unpatched; see tools/opencode/magic-context-sidebar/patch"
+
+# OpenCode installs each Magic Context update into a new cache folder, without
+# the patch. This agent reruns it whenever that folder list changes.
+mc_label="com.dotfiles.magic-context-sidebar"
+mc_plist="$HOME/Library/LaunchAgents/$mc_label.plist"
+mc_cache="$HOME/.cache/opencode/npm/@cortexkit"
+mc_log="$HOME/.local/state/dotfiles/magic-context-sidebar.log"
+mc_new="$(
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$mc_label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$mc_patch</string>
+    <string>--wait</string>
+  </array>
+  <key>WatchPaths</key>
+  <array>
+    <string>$mc_cache</string>
+    <string>$mc_cache/opencode-magic-context@latest</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>$mc_log</string>
+  <key>StandardErrorPath</key>
+  <string>$mc_log</string>
+</dict>
+</plist>
+EOF
+)"
+mc_old=""
+[[ -f "$mc_plist" ]] && mc_old="$(cat "$mc_plist")"
+mc_domain="gui/$(id -u)"
+if [[ "$mc_old" == "$mc_new" ]] && launchctl print "$mc_domain/$mc_label" >/dev/null 2>&1; then
+  info "launch agent $mc_label is up to date"
+else
+  mkdir -p "$(dirname "$mc_plist")" "$(dirname "$mc_log")"
+  printf '%s\n' "$mc_new" >"$mc_plist"
+  launchctl bootout "$mc_domain/$mc_label" >/dev/null 2>&1 || true
+  launchctl bootstrap "$mc_domain" "$mc_plist" ||
+    die "could not load the launch agent $mc_plist"
+  info "loaded launch agent $mc_label"
+fi
+
 step "VS Code extension: Launch OpenCode"
 (
   cd "$ROOT/tools/vscode/opencode-launcher"
