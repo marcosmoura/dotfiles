@@ -443,6 +443,26 @@ describe("planSwitch", () => {
     expect(paths(plan)).toEqual(["agents.explorer"]);
   });
 
+  test("drops a current model-only agent the profile lists with no fields", () => {
+    const plan = planSwitch(
+      "go",
+      { go: { agents: { explorer: {} } } },
+      { agents: { explorer: { model: "openai/gpt-5.6-luna#low" } } },
+      undefined,
+    );
+    expect(paths(plan)).toEqual(["agents.explorer"]);
+  });
+
+  test("drops a stale empty agent the profile also lists with no fields", () => {
+    const plan = planSwitch(
+      "go",
+      { go: { agents: { explorer: {} } } },
+      { agents: { explorer: {} } },
+      undefined,
+    );
+    expect(paths(plan)).toEqual(["agents.explorer"]);
+  });
+
   test("never leaves an empty agent object in the written config", () => {
     const text = `{
   "model": "openai/gpt-5.6-terra",

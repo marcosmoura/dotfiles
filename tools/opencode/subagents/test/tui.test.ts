@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { JSX } from "solid-js";
 import indexPlugin from "../index.js";
 
@@ -120,6 +120,7 @@ function makeHost(sessions: Session[], options: { running?: string[]; messages?:
 const mounted: Array<{ renderer: { destroy(): void } }> = [];
 afterEach(() => {
   for (const setup of mounted.splice(0)) setup.renderer.destroy();
+  setSystemTime();
 });
 
 const lines = (frame: string) => frame.split("\n").map((line) => line.trimEnd());
@@ -201,7 +202,8 @@ describe("subagents sidebar", () => {
   });
 
   test("a running subagent counts as running and its clock runs to now", async () => {
-    const start = Date.now() - 65_000;
+    const start = 1_800_000_000_000;
+    setSystemTime(start + 65_000);
     const host = makeHost(
       [ROOT, { id: "a", parentID: "root", title: "Work", location: ROOT.location, time: { created: start, updated: start } }],
       { running: ["a"] },
@@ -209,7 +211,7 @@ describe("subagents sidebar", () => {
     const setup = await host.mount("root");
     const frame = lines(setup.captureCharFrame());
     expect(frame[1]).toBe("● 1 run · ✓ 0 done · ✕ 0 errors");
-    expect(frame[2]).toMatch(/^◐ 1: Work +━+ +1:0[56]$/);
+    expect(frame[2]).toMatch(/^◐ 1: Work +━+ +1:05$/);
   });
 
   test("opened on a subagent, loads its parent instead of its children", async () => {

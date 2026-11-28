@@ -61,6 +61,7 @@ export default Plugin.define({
     const parseModelRef = (ref: string): { providerID: string; id: string; variant?: string } => {
       const [base, variant] = ref.split("#");
       const slash = base!.indexOf("/");
+      if (slash <= 0) throw new Error(`invalid model ref: ${ref}`);
       const providerID = base!.slice(0, slash);
       const id = base!.slice(slash + 1);
       return { providerID, id, ...(variant ? { variant } : {}) };

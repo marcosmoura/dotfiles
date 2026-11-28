@@ -283,6 +283,21 @@ describe("session model switching", () => {
     });
   });
 
+  test("a model ref without a provider is reported, not sent to the session", async () => {
+    const fixture = makeFixture();
+    writeFileSync(fixture.configPath, CONFIG.replace("openai/gpt-5.6-terra#medium", "gpt-x"));
+    const host = makeContext(fixture.dir, { type: "session", sessionID: "ses_123" });
+
+    await runCommand(host, "go");
+    await runCommand(host, "default");
+
+    expect(host.switchModelCalls).toHaveLength(1);
+    expect(host.toasts).toContainEqual({
+      message: expect.stringContaining("invalid model ref: gpt-x"),
+      variant: "error",
+    });
+  });
+
   test("does not touch any session when routed to home", async () => {
     const fixture = makeFixture();
     const host = makeContext(fixture.dir, { type: "home" });

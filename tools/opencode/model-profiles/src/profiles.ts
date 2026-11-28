@@ -274,7 +274,9 @@ function removeModel(agent: string, entry: AgentEntry): string[] {
  * Named profiles set `model` (variant stripped) and every field of their
  * `agents` entries; agents present in the config but absent from the profile
  * (or missing `model` in their entry) lose their `model` field so they fall
- * back to OpenCode defaults. Extra agent fields pass through unchanged.
+ * back to OpenCode defaults, or the whole entry when `model` is all it has
+ * (OpenCode rejects an empty agent); empty agents left by older switches are
+ * dropped. Extra agent fields pass through unchanged.
  *
  * `default` restores the snapshot exactly: snapshot fields are set, config
  * keys the snapshot lacks are removed, and agents the profile created are
@@ -337,6 +339,8 @@ export function planSwitch(
     const currentEntry = currentAgents[agent];
     if (currentEntry && !("model" in entry) && "model" in currentEntry) {
       plan.remove.push(removeModel(agent, { ...currentEntry, ...entry }));
+    } else if (currentEntry && Object.keys({ ...currentEntry, ...entry }).length === 0) {
+      plan.remove.push(["agents", agent]);
     }
   }
   for (const [agent, entry] of Object.entries(currentAgents)) {
