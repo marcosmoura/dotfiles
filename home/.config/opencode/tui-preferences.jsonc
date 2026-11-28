@@ -4,15 +4,13 @@
 // keys and preserve the rest (values and comments).
 {
   "aft": {
-    "footer": false,
+    "collapsed": true,
+    "footer": false
   },
   "magic-context": {
     "header": {
-      "label": "Context",
+      "label": "Context"
     },
-    "collapsed": true,
-  },
-  "aft": {
-    "collapsed": true,
-  },
+    "collapsed": true
+  }
 }
