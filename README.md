@@ -62,14 +62,13 @@ Each top-level entry of `home/` that git tracks becomes one link in `~`:
 ```text
 ~/.config        ->  home/.config
 ~/.claude        ->  home/.claude
-~/.codex         ->  home/.codex
 ~/.zshrc         ->  home/.zshrc
 ~/.zprofile      ->  home/.zprofile
 ~/.editorconfig  ->  home/.editorconfig
 ~/Brewfile       ->  home/Brewfile
 ```
 
-`~/.config`, `~/.claude` and `~/.codex` are whole directories, so apps write their state and
+`~/.config` and `~/.claude` are whole directories, so apps write their state and
 tokens into this repo's folder. `.gitignore` keeps all of that out of git; check it before adding
 a file under `home/`.
 

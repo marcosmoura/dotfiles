@@ -10,8 +10,8 @@
   "go_to_definition_fallback": "find_all_references",
   "diagnostics": {
     "lsp_pull_diagnostics": {
-      "enabled": true
-    }
+      "enabled": true,
+    },
   },
   "semantic_tokens": "combined",
   "enable_language_server": true,
@@ -34,7 +34,7 @@
   "agent": {
     "tool_permissions": {
       "default": "allow",
-      "tools": {}
+      "tools": {},
     },
     "default_model": {
       "effort": "high",
@@ -64,9 +64,6 @@
   "agent_buffer_font_size": 17,
   "agent_servers": {
     "claude-acp": {
-      "type": "registry",
-    },
-    "codex-acp": {
       "type": "registry",
     },
   },

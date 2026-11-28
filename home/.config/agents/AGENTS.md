@@ -1,6 +1,6 @@
 # Global agent instructions
 
-Shared by Claude Code, Codex and OpenCode. Project instructions take precedence.
+Shared by Claude Code and OpenCode. Project instructions take precedence.
 
 ## Working style
 
@@ -17,7 +17,7 @@ Commits must use the user's configured git identity (`~/.config/git/identity`). 
 
 ## Secrets
 
-Never read `~/.secrets/`, `~/.ssh/`, `~/.aws/`, `~/.gnupg/`, `.env*` files, or tool credential files (`~/.codex/auth.json`, `~/.claude.json`, `~/.config/opencode/service.json`). These are permission-denied; if a task needs a value from them, ask the user.
+Never read `~/.secrets/`, `~/.ssh/`, `~/.aws/`, `~/.gnupg/`, `.env*` files, or tool credential files (`~/.claude.json`, `~/.config/opencode/service.json`). These are permission-denied; if a task needs a value from them, ask the user.
 
 ## Sandbox
 

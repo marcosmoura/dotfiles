@@ -79,13 +79,6 @@ home/.claude/*
 !home/.claude/settings.json
 !home/.claude/themes/
 
-# Codex (allow specific config files)
-home/.codex/*
-!home/.codex/AGENTS.md
-!home/.codex/config.toml
-!home/.codex/agents/
-!home/.codex/rules/
-
 # OpenCode specific files
 home/.config/opencode/plugins/deck/
 

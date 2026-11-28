@@ -82,7 +82,7 @@ skips what apps leave beside them (`.DS_Store`, a rewritten `.claude.json`). It 
 - Moves anything already at the target to `<name>.backup-<timestamp>`. It never deletes
 - Removes links in `~` that point into `home/` but are no longer one of those entries
 
-`~/.config`, `~/.claude` and `~/.codex` are links to whole directories, so files gitignored under
+`~/.config` and `~/.claude` are links to whole directories, so files gitignored under
 them (like `git/identity`) still live in the repo directory on disk.
 
 ## Secrets - never commit
@@ -91,7 +91,7 @@ them (like `git/identity`) still live in the repo directory on disk.
 - `home/.config/git/identity` holds the git name and email. It is gitignored and created
   interactively by `mise run identity`
 - Check `.gitignore` before adding any file under `home/`. Several paths are excluded
-  (gh/hosts.yml, github-copilot/, mole/, raycast/, most of `.claude/` and `.codex/`)
+  (gh/hosts.yml, github-copilot/, mole/ and most of `.claude/`)
 
 ## Zsh architecture
 

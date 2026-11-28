@@ -69,7 +69,6 @@
       "Read(~/.ssh/**)",
       "Read(~/.secrets/**)",
       "Read(~/.claude.json)",
-      "Read(~/.codex/auth.json)",
       "Read(~/.config/opencode/service.json)"
     ],
     "ask": ["Bash(sudo *)"],

@@ -78,7 +78,6 @@
     { "action": "read", "resource": "~/.aws/**", "effect": "deny" },
     { "action": "read", "resource": "~/.gnupg/**", "effect": "deny" },
     { "action": "read", "resource": "~/.claude.json", "effect": "deny" },
-    { "action": "read", "resource": "~/.codex/auth.json", "effect": "deny" },
     { "action": "read", "resource": "~/.config/opencode/service.json", "effect": "deny" },
 
     // Exceptions to the allows above.
@@ -106,8 +105,8 @@
     "~/Projects/dotfiles/tools/opencode/subagents",
     "@cortexkit/aft-opencode@0.68.1",
     // AFT's shell and patch tools replace OpenCode's own.
-    "-opencode.tool.shell",
     "-opencode.tool.patch",
+    "-opencode.tool.shell",
   ],
 
   "lsp": true,

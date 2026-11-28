@@ -96,12 +96,6 @@ command = "claude"
 resume = "claude --resume {session_id}"
 resume_latest = "claude --continue"
 
-[agents.codex]
-process = ["codex"] # Codex
-command = "codex"
-resume = "codex resume {session_id}"
-resume_latest = "codex resume --last"
-
 [agents.opencode]
 process = ["opencode"] # OpenCode
 command = "opencode"
