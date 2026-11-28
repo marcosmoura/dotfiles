@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import type { Plugin } from "@opencode/plugin";
 import {
   claudeCodeLogin,
@@ -52,6 +55,82 @@ export async function claudeAgentQuota(
     return errorQuota(error);
   }
 }
+
+/** Fetch Claude Code's usage at most this often, across every open TUI. */
+export const CLAUDE_USAGE_TTL = 5 * 60_000;
+/** After a rate limit (HTTP 429), wait this long before asking again. */
+export const CLAUDE_USAGE_BACKOFF = 15 * 60_000;
+
+interface ClaudeUsageCache {
+  checkedAt: number;
+  /** The last successful answer, shown while fresh, rate limited or failing. */
+  quota?: Extract<Quota, { status: "ok" }>;
+  limitedUntil?: number;
+}
+
+export interface ClaudeUsageCacheDeps extends Pick<QuotaDeps, "claudeCodeCredentials" | "fetch"> {
+  readCache(): Promise<string | undefined>;
+  writeCache(text: string): Promise<void>;
+  now(): number;
+}
+
+/**
+ * claudeAgentQuota behind a cache shared through a file, so several open TUIs
+ * (each refreshing after every turn) make one request per TTL between them.
+ * Anthropic rate-limits the usage endpoint; a 429 backs off and keeps showing
+ * the last known meters.
+ */
+export async function cachedClaudeAgentQuota(deps: ClaudeUsageCacheDeps): Promise<Quota> {
+  const now = deps.now();
+  let cache: ClaudeUsageCache | undefined;
+  try {
+    const raw = await deps.readCache();
+    cache = raw ? (JSON.parse(raw) as ClaudeUsageCache) : undefined;
+  } catch {
+    cache = undefined;
+  }
+  const last = cache?.quota;
+  const limited: Quota = last ?? { status: "unsupported", hint: "rate limited" };
+  if (cache?.limitedUntil !== undefined && cache.limitedUntil > now) return limited;
+  if (last && cache && now - cache.checkedAt < CLAUDE_USAGE_TTL) return last;
+
+  const quota = await claudeAgentQuota(deps);
+  const save = (next: ClaudeUsageCache) => deps.writeCache(JSON.stringify(next)).catch(() => {});
+  if (quota.status === "ok") {
+    await save({ checkedAt: now, quota });
+    return quota;
+  }
+  if (quota.status === "error" && quota.message.includes("HTTP 429")) {
+    await save({
+      checkedAt: now,
+      limitedUntil: now + CLAUDE_USAGE_BACKOFF,
+      ...(last ? { quota: last } : {}),
+    });
+    return limited;
+  }
+  return quota;
+}
+
+const CLAUDE_USAGE_CACHE = join(
+  homedir(),
+  ".cache",
+  "opencode-model-profiles",
+  "claude-agent-usage.json",
+);
+
+/** The file-backed cache the TUI uses. */
+export const claudeUsageCacheDeps: ClaudeUsageCacheDeps = {
+  claudeCodeCredentials: () => readClaudeCodeKeychain(),
+  fetch: (url, init) => fetch(url, init),
+  now: () => Date.now(),
+  readCache: () => readFile(CLAUDE_USAGE_CACHE, "utf8").catch(() => undefined),
+  writeCache: async (text) => {
+    await mkdir(dirname(CLAUDE_USAGE_CACHE), { recursive: true });
+    const temp = `${CLAUDE_USAGE_CACHE}.${process.pid}.tmp`;
+    await writeFile(temp, text);
+    await rename(temp, CLAUDE_USAGE_CACHE);
+  },
+};
 
 /** Resolve the quota of one provider from the credential it authenticates with. */
 export async function lookupQuota(providerID: string, deps: QuotaDeps): Promise<Quota> {

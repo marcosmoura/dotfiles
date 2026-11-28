@@ -10,7 +10,7 @@ import {
   type Quota,
 } from "./quota.js";
 import { ModelProfilesRpc } from "./rpc.js";
-import { claudeAgentQuota, readClaudeCodeKeychain } from "./server.js";
+import { cachedClaudeAgentQuota, claudeUsageCacheDeps } from "./server.js";
 
 interface Entry {
   quota: Quota;
@@ -47,12 +47,7 @@ export function registerQuotaSidebar(
   const currentProvider = (): string | undefined => context.ui.model.current()?.providerID;
 
   const load = async (providerID: string): Promise<Quota> => {
-    if (providerID === "claude-agent") {
-      return claudeAgentQuota({
-        claudeCodeCredentials: readClaudeCodeKeychain,
-        fetch: (url, init) => fetch(url, init),
-      });
-    }
+    if (providerID === "claude-agent") return cachedClaudeAgentQuota(claudeUsageCacheDeps);
     // Zen budgets come from the Console workspace. Go goes through the server
     // half, which reads Go usage with the provider's own API key.
     if (providerID === "opencode") {

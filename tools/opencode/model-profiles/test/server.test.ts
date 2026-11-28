@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { lookupQuota, type QuotaDeps } from "../src/server.js";
+import {
+  CLAUDE_USAGE_BACKOFF,
+  CLAUDE_USAGE_TTL,
+  cachedClaudeAgentQuota,
+  lookupQuota,
+  type ClaudeUsageCacheDeps,
+  type QuotaDeps,
+} from "../src/server.js";
 
 const USAGE = { five_hour: { utilization: 20 }, seven_day: { utilization: 50 } };
 
@@ -136,5 +143,73 @@ describe("lookupQuota", () => {
       status: "error",
       message: "Anthropic usage: HTTP 500",
     });
+  });
+});
+
+describe("cachedClaudeAgentQuota", () => {
+  const LOGIN = JSON.stringify({ claudeAiOauth: { accessToken: "cc", subscriptionType: "ultra" } });
+
+  function cached(status: number, start = 1_000_000) {
+    const state = { file: undefined as string | undefined, now: start, requests: 0, status };
+    const value: ClaudeUsageCacheDeps = {
+      claudeCodeCredentials: async () => LOGIN,
+      fetch: async () => {
+        state.requests += 1;
+        return state.status === 200
+          ? new Response(JSON.stringify({ seven_day: { utilization: 7 } }))
+          : new Response("", { status: state.status });
+      },
+      readCache: async () => state.file,
+      writeCache: async (text) => void (state.file = text),
+      now: () => state.now,
+    };
+    return { state, value };
+  }
+
+  const OK = { status: "ok" as const, meters: [{ label: "7d", percent: 7 }] };
+
+  test("serves one request per TTL", async () => {
+    const { state, value } = cached(200);
+    expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
+    state.now += CLAUDE_USAGE_TTL - 1;
+    expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
+    expect(state.requests).toBe(1);
+    state.now += 1;
+    await cachedClaudeAgentQuota(value);
+    expect(state.requests).toBe(2);
+  });
+
+  test("a 429 backs off and keeps the last meters", async () => {
+    const { state, value } = cached(200);
+    await cachedClaudeAgentQuota(value);
+    state.status = 429;
+    state.now += CLAUDE_USAGE_TTL;
+    expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
+    state.now += CLAUDE_USAGE_BACKOFF - 1;
+    expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
+    expect(state.requests).toBe(2);
+    state.status = 200;
+    state.now += 1;
+    await cachedClaudeAgentQuota(value);
+    expect(state.requests).toBe(3);
+  });
+
+  test("a 429 with nothing cached says so; other errors pass through", async () => {
+    const limited = cached(429);
+    expect(await cachedClaudeAgentQuota(limited.value)).toEqual({
+      status: "unsupported",
+      hint: "rate limited",
+    });
+    const failing = cached(500);
+    expect(await cachedClaudeAgentQuota(failing.value)).toEqual({
+      status: "error",
+      message: "Anthropic usage: HTTP 500",
+    });
+  });
+
+  test("an unreadable cache file is ignored", async () => {
+    const { state, value } = cached(200);
+    state.file = "not json";
+    expect(await cachedClaudeAgentQuota(value)).toEqual(OK);
   });
 });
