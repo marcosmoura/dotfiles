@@ -390,6 +390,7 @@
     "typescript-lsp@claude-plugins-official": true,
     "humanizer@humanizer": true,
     "sidebar@dotfiles": true,
+    "dream@dotfiles": true,
     "code-review-anthropics@anthropic-plugin-directory": true,
     "context7@anthropic-plugin-directory": true,
     "code-simplifier@anthropic-plugin-directory": true

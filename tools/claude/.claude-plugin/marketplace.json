@@ -9,6 +9,11 @@
       "name": "sidebar",
       "source": "./sidebar",
       "description": "A docked sidebar: session vitals, the context window by category, a rail of prompts and a timeline of subagents."
+    },
+    {
+      "name": "dream",
+      "source": "./dream",
+      "description": "Background memory consolidation for Claude Code auto memory, applied only after you approve it."
     }
   ]
 }
