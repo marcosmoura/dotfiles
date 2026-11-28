@@ -1,6 +1,6 @@
 import type { AgentInfo, On, SessionContextBreakdown } from 'claude-code';
 import { expect, mock, test } from 'claude-code/testing';
-import type { Engine } from 'claude-code/testing';
+import type { Engine, Mounted } from 'claude-code/testing';
 
 import {
   agentType,
@@ -488,14 +488,33 @@ const engine = (on: On) => {
     viewed: [] as (string | undefined)[],
     /** The last response in each subagent's transcript, by the subagent's id. */
     responses: {} as Record<string, string>,
+    /** What opening the pane answers, and why the main view would not move (none: it moves). */
+    opened: { isPlaced: true } as { isPlaced: true } | { isPlaced: false; reason: string },
+    viewDenied: undefined as string | undefined,
+    toasts: [] as string[],
+    /** What a shell script prints, by a pattern of its text; the files `$.fs.read` holds, as base64. */
+    scripts: [] as [RegExp, string][],
+    files: {} as Record<string, string>,
+    settings: { sandbox: { enabled: true } } as Record<string, unknown>,
+    /** Why the next spawns are refused, and the ids they get in place of the next number. */
+    spawnDenied: undefined as string | undefined,
+    agentIds: [] as string[],
   };
   let spawned = 0;
   mock.store(on);
   on('session.authorize', () => ({ value: world.login }));
   on('http.fetch', (_$, e) => (world.asked.push(e), { value: world.usage }));
   on('command.register', (_$, e) => ({ value: { command: e.name } }));
-  on('ui.open', () => ({ value: { isPlaced: true as const } }));
-  on('ui.view', (_$, e) => (world.viewed.push(e.agentId), { value: {} }));
+  on('ui.open', () => ({ value: world.opened }));
+  on(
+    'ui.view',
+    (_$, e) => (
+      world.viewed.push(e.agentId),
+      { value: world.viewDenied === undefined ? {} : { deny: world.viewDenied } }
+    ),
+  );
+  on('ui.toast', (_$, e) => (world.toasts.push(e.text), { value: undefined }));
+  on('fs.read', (_$, e) => ({ value: { base64: world.files[e.path] ?? '' } }));
   on('session.start', (_$, e) => ({ cwd: e.cwd }));
   on('session.end', (_$, e) => ({ sessionId: e.sessionId }));
   on('session.model', () => ({ value: 'claude-fable-5-2' }));
@@ -522,9 +541,20 @@ const engine = (on: On) => {
       cost: { usd: 12.18 },
     },
   }));
-  on('settings.read', () => ({ value: { sandbox: { enabled: true } } }));
+  on('settings.read', () => ({ value: world.settings }));
   on('process.run', (_$, e) => {
     const args = e.argv.slice(1).join(' ');
+    const scripted = world.scripts.find(([pattern]) => pattern.test(e.argv.join(' ')));
+    if (scripted !== undefined)
+      return {
+        value: {
+          exitCode: 0,
+          stdout: scripted[1],
+          stderr: '',
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
+        },
+      };
     const asked = /^-c grep .*\/subagents\/agent-(\w+)\.jsonl$/.exec(args)?.[1];
     if (asked !== undefined)
       return {
@@ -552,7 +582,11 @@ const engine = (on: On) => {
     };
   });
   on('agent.list', () => ({ value: [] }));
-  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: `a${++spawned}` }));
+  on('agent.spawn', () =>
+    world.spawnDenied === undefined
+      ? { model: 'claude-sonnet-5-5', agentId: world.agentIds.shift() ?? `a${++spawned}` }
+      : { deny: world.spawnDenied },
+  );
   on('turn.start', (_$, e) => ({ turnId: e.turnId }));
   on('turn.complete', () => ({ text: '' }));
   on('tool.call', () => ({ result: {} }));
@@ -902,6 +936,40 @@ test("the main loop's requests fill the model line, the cache and the token rate
   await after.unmount();
 });
 
+test('the clocks show and tick on every surface, those that run no surface module too', async ($, on) => {
+  const { clock } = engine(on);
+  await start($);
+  await $.turn.start({ text: 'go', turnId: 'T1' });
+  await $.agent.spawn(spawn('Look around'));
+  await clock.advance(60_000);
+  const seconds = (text: string | undefined) => {
+    const [m, s] = (text ?? '').split(':').map(Number);
+    return (m ?? NaN) * 60 + (s ?? NaN);
+  };
+  for (const [n, surface] of (['terminal', 'desktop', 'vscode', 'mobile'] as const).entries()) {
+    const ui = await $.ui.mount({ ...pane(66), surface });
+    const clocks = async () =>
+      Promise.all(
+        ['duration', 'turn', 'lane-clock-a1'].map(async (key) =>
+          (await ui.find({ key }))?.type === 'Client'
+            ? (await ui.find({ type: 'Text', in: key }))?.text
+            : (await ui.find({ type: 'Box', key }))?.text,
+        ),
+      );
+    const before = await clocks();
+    // Ten minutes in, the turn and the subagent a minute old, and three seconds more a surface.
+    const at = (minutes: number) => `${minutes}:${String(n * 3).padStart(2, '0')}`;
+    expect([surface, ...before]).toEqual([surface, at(11), at(1), at(1)]);
+    // The surface's own frame clock, where it runs surface modules, and the session's move on together.
+    if (surface === 'terminal' || surface === 'desktop')
+      await (ui as Mounted<typeof surface, 'Pane'>).advance(3000);
+    await clock.advance(3000);
+    const later = await clocks();
+    expect(later.map((text, i) => seconds(text) - seconds(before[i]))).toEqual([3, 3, 3]);
+    await ui.unmount();
+  }
+});
+
 const hintRow = (hint: string) => ({
   plugin: 'sidebar',
   component: 'PromptHint' as const,
@@ -1124,7 +1192,9 @@ test('the prompts the transcript draws make a rail: a thick tick on the one bein
   expect(await p2.find({ type: 'Box', key: 'prompt-box' })).toMatchObject({
     props: { borderStyle: 'round', borderColor: 'bashBorder' },
   });
-  expect(await p2.find({ type: 'Text', text: /^Write a TypeScript\n {2}implementation$/ })).toBeDefined();
+  expect(
+    await p2.find({ type: 'Text', text: /^Write a TypeScript\n {2}implementation$/ }),
+  ).toBeDefined();
   // A background task's notification is a user row too, and no prompt.
   const notice = await $.ui.mount({
     plugin: 'sidebar',
@@ -1484,4 +1554,410 @@ test('the MCP servers the session has tools from are listed in the pane, with ho
   expect(await ui.find({ type: 'Text', text: /^1 tool$/ })).toBeDefined();
   await ui.press({ key: 'mcp' });
   await ui.unmount();
+});
+
+// ---------------------------------------------------------------- more of the pane and its rows
+
+test('the /sidebar command opens the pane, and says why when it has to wait', async ($, on) => {
+  const { world } = engine(on);
+  await start($);
+  const run = () =>
+    $.command.run({ command: 'sidebar', args: '', origin: { kind: 'composer' } } as never);
+  expect(await run()).toMatchObject({ text: 'Sidebar opened.' });
+  world.opened = { isPlaced: false, reason: 'the terminal is 90 columns wide' };
+  expect(await run()).toMatchObject({
+    text: 'Sidebar is waiting: the terminal is 90 columns wide',
+  });
+});
+
+const above = (isWorking: boolean, hasSurvey = false) => ({
+  plugin: 'sidebar',
+  component: 'AbovePrompt' as const,
+  props: {
+    hasSurvey,
+    isCollapsed: false,
+    isWorking,
+    maxRows: 10,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+});
+
+/**
+ * What the sidebar draws in the band above the prompt, as its texts. The band is a site every mod
+ * shares, so Claude Code's own row (the test's `engine`) is drawn beneath it either way.
+ */
+const bandOf = async (
+  $: Engine,
+  isWorking = true,
+  surface: 'terminal' | 'desktop' = 'terminal',
+) => {
+  const ui = await $.ui.mount({ ...above(isWorking), surface });
+  const texts = (await ui.findAll({ type: 'Text' }))
+    .map((text) => text.text)
+    .filter((text) => text !== 'engine');
+  await ui.unmount();
+  return texts;
+};
+
+test('the prompts typed over a running turn are listed above the prompt until the turn takes them in', async ($, on) => {
+  engine(on);
+  on('ui.render', ($$, e) => {
+    const { Text } = $$.ui.resolve(e);
+
+    return <Text>engine</Text>;
+  });
+  on('prompt.submit', (_$, e) => (e.text === 'drop me' ? { drop: 'refused' } : { text: e.text }));
+  await start($);
+  const submit = (text: string, turnId?: string) =>
+    $.prompt.submit({
+      text,
+      origin: { kind: 'composer' },
+      wait: false,
+      ...(turnId === undefined ? {} : { turnId }),
+    } as never);
+  const append = (text: string, door: string, extra: object = {}) =>
+    $.session.append({
+      message: { type: 'user', content: [{ type: 'text', text }] },
+      door,
+      origin: { kind: 'composer' },
+      uuid: `u-${text}`,
+      ...extra,
+    } as never);
+
+  // Nothing waits: the band is Claude Code's.
+  expect(await bandOf($)).toEqual([]);
+  await submit('  and run the tests  ', 'T1');
+  await submit('ok', 'T1');
+  // A prompt a hook beneath refused never waits.
+  await submit('drop me', 'T1');
+  expect(await bandOf($)).toEqual(['Queued prompts', '· and run the tests', '· ok']);
+  // Only while a turn runs, only on the terminal, and not over a survey.
+  expect(await bandOf($, false)).toEqual([]);
+  expect(await bandOf($, true, 'desktop')).toEqual([]);
+  const survey = await $.ui.mount({ ...above(true, true), surface: 'terminal' });
+  expect(await survey.find({ type: 'Text', text: /Queued/ })).toBeUndefined();
+  await survey.unmount();
+
+  // A subagent's row is none of the person's.
+  await append('and run the tests', 'prompt', { agentId: 'a1' });
+  expect(await bandOf($)).toHaveLength(3);
+  // Handed to the running turn in the engine's framing: a prompt long enough to tell is found in it.
+  await $.session.append({
+    message: {
+      type: 'attachment',
+      name: 'queued_command',
+      content: [{ type: 'text', text: 'The user sent: and run the tests (ok)' }],
+    },
+    door: 'attachment',
+    origin: { kind: 'composer' },
+    uuid: 'u-q',
+  } as never);
+  // A short one is in too many rows to be looked for inside one: only its own row takes it.
+  expect(await bandOf($)).toEqual(['Queued prompts', '· ok']);
+  await append('ok', 'prompt');
+  expect(await bandOf($)).toEqual([]);
+
+  // A prompt typed while nothing runs finds the queue empty: one still marked waiting was taken in unseen.
+  await submit('lost in the queue', 'T2');
+  expect(await bandOf($)).toEqual(['Queued prompts', '· lost in the queue']);
+  await submit('a new turn');
+  expect(await bandOf($)).toEqual([]);
+});
+
+test('the images pasted into the draft are previewed above the prompt as half-block thumbnails', async ($, on) => {
+  const { clock, world } = engine(on);
+  const draft = { text: '' };
+  on('session.id', () => ({ value: 'session-1' }));
+  on('prompt.read', () => ({ value: { text: draft.text, cursor: 0 } }));
+  const folder = '/private/tmp/claude-501/proj/session-1';
+  world.scripts.push(
+    [/ls -d .* session-1$/, folder],
+    [new RegExp(`images/"\\$1"\\.\\* .* ${folder} 1$`), `${folder}/images/1.png`],
+    [/images\/"\$1"/, ''],
+    [/^sips /, ''],
+  );
+  // A one-pixel-wide, two-tall 24-bit BMP, bottom-up: blue over red as stored, so red on top.
+  const header = new Uint8Array(54);
+  const view = new DataView(header.buffer);
+  header.set([0x42, 0x4d]);
+  view.setUint32(10, 54, true);
+  view.setInt32(18, 1, true);
+  view.setInt32(22, 2, true);
+  view.setUint16(28, 24, true);
+  world.files[`${folder}/sidebar-thumb-1.bmp`] = toBase64(
+    Uint8Array.of(...header, 255, 0, 0, 0, 0, 0, 255, 0),
+  );
+  on('ui.render', ($$, e) => {
+    const { Text } = $$.ui.resolve(e);
+
+    return <Text>engine</Text>;
+  });
+  await start($);
+  expect(await bandOf($, false)).toEqual([]);
+
+  // A paste raises no event: the prompt box is read every 200 ms.
+  draft.text = 'what is wrong in [Image #1] and [Image #2]?';
+  await clock.advance(200);
+  const ui = await $.ui.mount({ ...above(false), surface: 'terminal' });
+  expect((await ui.find({ key: 'image-1' }))?.props).toMatchObject({ columns: 1, rows: 1 });
+  expect(await ui.find({ type: 'Text', text: /^#1$/ })).toBeDefined();
+  // An image whose file cannot be found says so under its number.
+  expect(await ui.find({ key: 'image-2' })).toBeUndefined();
+  expect(await ui.find({ type: 'Text', text: /^no preview$/ })).toBeDefined();
+  expect(await ui.find({ type: 'Text', text: /^#2$/ })).toBeDefined();
+  await ui.unmount();
+
+  // Sent or cleared, the draft names no image and the band is Claude Code's again.
+  draft.text = '';
+  await clock.advance(200);
+  expect(await bandOf($, false)).toEqual([]);
+});
+
+test('in a terminal that draws pictures, a pasted image is previewed as the picture itself', async ($, on) => {
+  const { clock, world } = engine(on);
+  const draft = { text: '' };
+  mock.env(on, { TERM_PROGRAM: 'Ghostty' });
+  on('session.id', () => ({ value: 'session-2' }));
+  on('prompt.read', () => ({ value: { text: draft.text, cursor: 0 } }));
+  const folder = '/tmp/claude-501/proj/session-2';
+  world.scripts.push(
+    [/ls -d .* session-2$/, folder],
+    [/images\/"\$1"/, `${folder}/images/3.jpeg`],
+    [/^sips -g pixelWidth/, `${folder}/images/3.jpeg\n  pixelWidth: 1160\n  pixelHeight: 554`],
+    [/^sips /, ''],
+  );
+  on('ui.render', ($$, e) => {
+    const { Text } = $$.ui.resolve(e);
+
+    return <Text>engine</Text>;
+  });
+  await start($);
+  draft.text = '[Image #3]';
+  await clock.advance(200);
+  const ui = await $.ui.mount({ ...above(false), surface: 'terminal' });
+  // Not a PNG, so made one beside the images, in cells 2.85 times as tall as wide.
+  expect((await ui.find({ key: 'image-3' }))?.props).toMatchObject({
+    source: { file: `${folder}/sidebar-thumb-3.png`, format: 'png' },
+    columns: 48,
+    rows: 8,
+    alt: '[Image #3]',
+  });
+  await ui.unmount();
+});
+
+test('in the default permission mode the row under the prompt names it, and the home folder is told as ~', async ($, on) => {
+  engine(on);
+  mock.env(on, { HOME: '/work' });
+  on('classic.UserPromptSubmit', () => ({}));
+  on('ui.render', ($$, e) => {
+    const { Text } = $$.ui.resolve(e);
+
+    return <Text>engine</Text>;
+  });
+  await start($);
+  await $.classic.UserPromptSubmit({ prompt: 'go', permission_mode: 'default' });
+  const ui = await $.ui.mount({ ...hintRow('? for shortcuts'), surface: 'terminal' });
+  expect((await ui.find({ type: 'Text' }))?.text).toBe(
+    'Default · Fable 5.2 Anthropic · ~/dotfiles:personal · 82K (41%)',
+  );
+  expect((await ui.find({ type: 'Text', text: /^Default$/ }))?.props).toMatchObject({
+    color: 'bashBorder',
+    bold: true,
+  });
+  await ui.unmount();
+  // A shift+tab to another mode names it on Claude Code's own pill: the row leaves it out.
+  const cycled = await $.ui.mount({
+    ...hintRow('⏵⏵ accept edits on (shift+tab to cycle)'),
+    surface: 'terminal',
+  });
+  expect((await cycled.find({ type: 'Text' }))?.text).toBe(
+    'Fable 5.2 Anthropic · ~/dotfiles:personal · 82K (41%)',
+  );
+  await cycled.unmount();
+});
+
+test('the sandbox cell says when the sandbox is off, and when bash asks or the escape hatch is shut', async ($, on) => {
+  const { clock, world } = engine(on);
+  world.settings = {};
+  await start($);
+  const sandboxIn = async () => {
+    const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+    const off = await ui.find({ type: 'Text', text: /^off$/ });
+    const on = await ui.find({ type: 'Text', text: /^on · / });
+    await ui.unmount();
+    return [off?.props.color, on?.text];
+  };
+  expect(await sandboxIn()).toEqual(['warning', undefined]);
+  world.settings = {
+    sandbox: { enabled: true, autoAllowBashIfSandboxed: false, allowUnsandboxedCommands: false },
+  };
+  await $.turn.start({ text: 'go', turnId: 'T1' });
+  await $.turn.complete({
+    answer: '',
+    durationMs: 1,
+    isAborted: false,
+    turnId: 'T1',
+    reason: 'answer',
+  });
+  // The settings are read again at a turn's edges, once the event has gone on.
+  await clock.settle();
+  expect(await sandboxIn()).toEqual([undefined, 'on · bash asks · escape hatch off']);
+});
+
+test('the 7d limit and the Fable limit turn yellow at 75% and red at 90%, and an unknown reset is left out', async ($, on) => {
+  const { clock, world } = engine(on);
+  world.usage = { ...world.usage, text: usageReply(92) };
+  await start($);
+  await clock.settle();
+  const cells = async () => {
+    const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+    // The context's figure first, then the 7d limit's, then the Fable limit's.
+    const [, week, fableCell] = await ui.findAll({
+      type: 'Text',
+      text: /^\d+%( · resets in .*)?$/,
+    });
+    await ui.unmount();
+    return [week?.text, week?.props.color, fableCell?.text, fableCell?.props.color];
+  };
+  await $.session.measure({
+    context: { tokens: 82_000, window: 200_000, percent: 41 },
+    rateLimits: [{ kind: 'seven_day', percentUsed: 80 }],
+    changed: ['context'],
+  });
+  expect(await cells()).toEqual(['80%', 'warning', '92%', 'error']);
+});
+
+test('opened before the window has been broken down, the context says so', async ($, on) => {
+  const { world } = engine(on);
+  world.hasBreakdown = false;
+  await start($);
+  const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+  await ui.press({ key: 'context' });
+  expect((await ui.find({ type: 'Text', text: /^no breakdown yet$/ }))?.props.color).toBe('subtle');
+  await ui.press({ key: 'context' });
+  await ui.unmount();
+});
+
+test('a session with no cost reading shows a dash for it, and a server of many tools counts them in the plural', async ($, on) => {
+  engine(on);
+  on('tool.list', () => ({
+    value: [
+      { name: 'mcp__grep__a', description: '', mcp: true },
+      { name: 'mcp__grep__b', description: '', mcp: true },
+    ],
+  }));
+  await start($);
+  await $.session.measure({
+    context: { tokens: 1000, window: 200_000, percent: 1 },
+    rateLimits: [],
+    cost: undefined,
+    changed: ['context'],
+  } as never);
+  const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+  await ui.press({ key: 'mcp' });
+  expect(await ui.find({ type: 'Text', text: /^2 tools$/ })).toBeDefined();
+  await ui.press({ key: 'mcp' });
+  await ui.unmount();
+});
+
+test('a subagent that was stopped or failed is drawn in red, and one sent a message runs again', async ($, on) => {
+  const { clock } = engine(on);
+  await start($);
+  for (const name of ['first', 'second', 'third']) await $.agent.spawn(spawn(name));
+  await clock.advance(30_000);
+  const end = (agentId: string, reason: 'answer' | 'aborted' | 'error') =>
+    $.turn.complete({
+      answer: '',
+      durationMs: 1,
+      isAborted: reason === 'aborted',
+      turnId: `A-${agentId}`,
+      agentId,
+      reason,
+    } as never);
+  await end('a1', 'aborted');
+  await end('a2', 'error');
+  const glyphs = async () => {
+    const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+    const found = (await ui.findAll({ type: 'Text', text: /^[◐✓✗■]$/ })).map((g) => [
+      g.text,
+      g.props.color,
+    ]);
+    const counts = (
+      await ui.findAll({ type: 'Text', text: /^(● \d+ run|✓ \d+ done|✕ \d+ errors)$/ })
+    ).map((t) => t.text);
+    await ui.unmount();
+    return [found, counts];
+  };
+  expect(await glyphs()).toEqual([
+    [
+      ['■', 'error'],
+      ['✗', 'error'],
+      ['◐', 'warning'],
+    ],
+    ['● 1 run', '✓ 0 done', '✕ 2 errors'],
+  ]);
+  // A message to the stopped one starts it again: its card runs, from where it first started.
+  await $.turn.start({ text: 'carry on', turnId: 'A-a1b', agentId: 'a1' } as never);
+  expect((await glyphs())[1]).toEqual(['● 2 run', '✓ 0 done', '✕ 1 errors']);
+});
+
+test('a refused spawn gets no card, and a resumed agent keeps its own', async ($, on) => {
+  const { clock, world } = engine(on);
+  await start($);
+  world.spawnDenied = 'no agents today';
+  await $.agent.spawn(spawn('refused')).catch(() => undefined);
+  world.spawnDenied = undefined;
+  await $.agent.spawn(spawn('resumable'));
+  await clock.advance(60_000);
+  await $.turn.complete({
+    answer: '',
+    durationMs: 1,
+    isAborted: false,
+    turnId: 'A1',
+    agentId: 'a1',
+    reason: 'answer',
+  } as never);
+  await clock.advance(60_000);
+  // Resumed by its id: running again, still from its first spawn two minutes ago.
+  world.agentIds.push('a1');
+  await $.agent.spawn(spawn('resumed'));
+  const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+  const lanesDrawn = (await ui.findAll({ type: 'Button' })).filter((b) =>
+    b.key?.startsWith('lane-'),
+  );
+  expect(lanesDrawn.map((b) => [b.key, b.props.label])).toEqual([['lane-a1', 'resumable']]);
+  expect((await ui.find({ type: 'Text', in: 'lane-clock-a1' }))?.text).toBe('2:00');
+  expect(await ui.find({ type: 'Text', text: /^● 1 run$/ })).toBeDefined();
+  await ui.unmount();
+});
+
+test('a press on a lane the main view cannot show tells the person why', async ($, on) => {
+  const { world } = engine(on);
+  await start($);
+  await $.agent.spawn(spawn('Look around'));
+  world.viewDenied = 'no agent holds the id';
+  const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+  await ui.press({ key: 'lane-a1' });
+  expect(world.toasts).toEqual(['sidebar: no agent holds the id']);
+  await ui.unmount();
+});
+
+test('a resume starts the session over as a /clear does, and any other end keeps it', async ($, on) => {
+  const { clock } = engine(on);
+  await start($);
+  await $.agent.spawn(spawn('Look around'));
+  await step($, clock, { turnId: 'T1', model: 'claude-fable-5-2' });
+  const counted = async () => {
+    const ui = await $.ui.mount({ ...pane(66), surface: 'terminal' });
+    const run = (await ui.find({ type: 'Text', text: /^● \d+ run$/ }))?.text;
+    const hit = (await ui.find({ type: 'Text', text: /hit/ }))?.text;
+    await ui.unmount();
+    return [run, hit];
+  };
+  await $.session.end({ reason: 'other', sessionId: 's' } as never);
+  expect(await counted()).toEqual(['● 1 run', '80% hit (80% avg)']);
+  await $.session.end({ reason: 'resume', sessionId: 's' } as never);
+  expect(await counted()).toEqual(['● 0 run', undefined]);
 });

@@ -162,6 +162,7 @@ const rail = atom({ plugin: 'sidebar', key: 'rail' } as const, RAIL, { shape: 'r
 const typed = atom({ plugin: 'sidebar', key: 'typed' } as const, []);
 const draft = atom({ plugin: 'sidebar', key: 'draft' } as const, []);
 const fable = atom({ plugin: 'sidebar', key: 'fable' } as const, null);
+const tick = atom({ plugin: 'sidebar', key: 'tick' } as const, 0);
 const isContextOpen = atom({ plugin: 'sidebar', key: 'isContextOpen' } as const, false);
 const isRailOpen = atom({ plugin: 'sidebar', key: 'isRailOpen' } as const, false);
 const isMcpOpen = atom({ plugin: 'sidebar', key: 'isMcpOpen' } as const, false);
@@ -573,6 +574,21 @@ const measureAgents = async ($: EngineInterface, ids: readonly string[]) => {
 
 let measuring: { cancel: () => void } | undefined;
 
+let isTicking = false;
+
+/**
+ * Moves `tick` on in a second, for the clocks of a pane drawn where no surface module runs: only the
+ * panes that read it draw again, and that redraw asks for the next, so the ticks stop with them.
+ */
+const tickLater = ($: EngineInterface) => {
+  if (isTicking) return;
+  isTicking = true;
+  $.clock.after(1000, () => {
+    isTicking = false;
+    void update($, tick, (n) => n + 1).catch(() => undefined);
+  });
+};
+
 /** Reads the transcripts of the subagents at work, so their figures move while they run. */
 const watchAgents = ($: EngineInterface) => {
   measuring?.cancel();
@@ -944,12 +960,21 @@ export const register: Register = (on) => {
     const W = Math.max(12, e.props.bodyColumns - PAD_X * 2);
     const viewed = e.props.view.agentId;
 
-    // A clock that ticks by itself where the surface runs surface modules, a reading elsewhere.
+    // A clock that ticks by itself where the surface runs surface modules (the terminal, the desktop).
+    // VS Code and the mobile app may list `Client` but draw nothing for one, so there the clock is a
+    // reading the pane draws again every second.
+    const isLive = 'Client' in els && (e.surface === 'terminal' || e.surface === 'desktop');
+    if (!isLive) {
+      await read($, tick);
+      tickLater($);
+    }
     const clock = (key: string, since: number, color: string) =>
-      'Client' in els ? (
+      isLive ? (
         <els.Client key={key} module="./elapsed.tsx" props={{ since, now, color }} />
       ) : (
-        <Text color={color}>{fmtClock(now - since)}</Text>
+        <Box key={key}>
+          <Text color={color}>{fmtClock(now - since)}</Text>
+        </Box>
       );
 
     const say = (value: string, color = 'text') => (

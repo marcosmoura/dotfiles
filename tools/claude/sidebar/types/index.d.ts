@@ -102,6 +102,8 @@ declare module 'claude-code' {
       draft: number[];
       /** The weekly Fable limit used, 0 to 100, as Anthropic's usage endpoint last told it; null before it has. */
       fable: number | null;
+      /** Moves on every second while a pane is drawn where no surface module runs, to redraw its clocks. */
+      tick: number;
       /** Whether the person opened the breakdown under the context bar. */
       isContextOpen: boolean;
       /** Whether the person opened the rail of prompts. */
