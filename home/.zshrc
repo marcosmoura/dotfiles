@@ -13,7 +13,6 @@ source $ZSH_DIR/rc/options.zsh
 source $ZSH_DIR/rc/history.zsh
 source $ZSH_DIR/rc/secrets.zsh # API keys from ~/.secrets
 source $ZSH_DIR/rc/aliases.zsh
-source $ZSH_DIR/rc/herdr.zsh   # pane titles inside Herdr
 source $ZSH_DIR/rc/prompt.zsh  # starship
 source $ZSH_DIR/rc/plugins.zsh # key bindings now, everything else deferred
 

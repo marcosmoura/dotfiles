@@ -392,7 +392,7 @@ const sh = async ($: EngineInterface, script: string, ...args: string[]) => {
 
 /**
  * Whether Claude Code draws pictures in this terminal: Ghostty and kitty outside tmux, or any the
- * person vouches for with `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` (Herdr, which it does not know by name).
+ * person vouches for with `CLAUDE_CODE_FORCE_TERMINAL_IMAGES`.
  */
 const drawsPictures = ($: EngineInterface) =>
   (pictures ??= (async () => {

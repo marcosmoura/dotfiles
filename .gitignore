@@ -14,23 +14,7 @@ home/.ssh-config
 # Sensitive app data (never commit)
 home/.config/gh/hosts.yml
 home/.config/github-copilot/
-home/.config/herdr/*.lock
-home/.config/herdr/*.sock
 home/.config/homebrew/*.lock
-home/.config/herdr/plugins
-home/.config/herdr/release-notes.json
-home/.config/herdr/session*.json
-home/.config/herdr/sessions
-home/.config/herdr/session-snapshots
-home/.config/herdr/herdr.sock.agent
-# herdr-app: commit personal config only; Herdr rewrites the rest on start
-home/.config/herdr-app/*
-!home/.config/herdr-app/keys.json
-!home/.config/herdr-app/settings.json
-!home/.config/herdr-app/programs.json
-!home/.config/herdr-app/themes/
-home/.config/herdr-app/themes/*
-!home/.config/herdr-app/themes/catppuccin.json
 home/.config/mole/
 home/.config/opencode/opencode-notifier-state.json
 home/.config/opencode/service.json
@@ -103,9 +87,6 @@ home/.codex/*
 !home/.codex/rules/
 
 # OpenCode specific files
-home/.config/opencode/herdr-tui-session.js
-home/.config/opencode/plugins/herdr-agent-state.js
-home/.config/opencode/herdr-opencode/
 home/.config/opencode/plugins/deck/
 
 # SOPS

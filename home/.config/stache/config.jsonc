@@ -137,8 +137,7 @@
         "screen": "main",
         "rules": [
           { "appId": "com.mitchellh.ghostty" },
-          { "appId": "com.apple.dt.Devices" },
-          { "appId": "dev.herdr.app" }
+          { "appId": "com.apple.dt.Devices" }
         ]
       },
       {

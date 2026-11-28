@@ -42,7 +42,6 @@
     "notifications": true,
     "sound": true
   },
-  "plugins": ["./herdr-opencode"],
   "debug": {
     "devtools": false,
     "turn_tokens": true

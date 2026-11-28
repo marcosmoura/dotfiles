@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 step "Linking home/ into $HOME"
 
 # Configs under home/ and tools/ name this path outright (Claude, Codex,
-# OpenCode, Herdr, Stache), so a clone anywhere else is only half wired.
+# OpenCode, Stache), so a clone anywhere else is only half wired.
 [[ "$ROOT" == "$HOME/Projects/dotfiles" ]] ||
   warn "this repo is at $ROOT, but several configs expect ~/Projects/dotfiles"
 
