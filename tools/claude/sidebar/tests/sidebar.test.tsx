@@ -398,7 +398,7 @@ test('the breakdown keeps what fills the window', () => {
 });
 
 test("the cards follow the engine's own list of agents", () => {
-  const info = (id: string, status: AgentInfo['status']): AgentInfo => ({
+  const info = (id: string, status: AgentInfo['status']) => ({
     id,
     description: `task ${id}`,
     type: 'Explore',
@@ -938,6 +938,11 @@ test("the main loop's requests fill the model line, the cache and the token rate
 
 test('the clocks show and tick on every surface, those that run no surface module too', async ($, on) => {
   const { clock } = engine(on);
+  let ticks = 0;
+  on('state.set', { plugin: 'sidebar', key: 'tick' } as const, (_, e, next) => {
+    ticks += 1;
+    return next(e);
+  });
   await start($);
   await $.turn.start({ text: 'go', turnId: 'T1' });
   await $.agent.spawn(spawn('Look around'));
@@ -968,6 +973,12 @@ test('the clocks show and tick on every surface, those that run no surface modul
     expect(later.map((text, i) => seconds(text) - seconds(before[i]))).toEqual([3, 3, 3]);
     await ui.unmount();
   }
+  // The panes on VS Code and mobile ticked; with no pane left that reads it, the tick stops.
+  await clock.advance(1000);
+  const ticked = ticks;
+  expect(ticked).toBeGreaterThan(0);
+  await clock.advance(5000);
+  expect(ticks).toBe(ticked);
 });
 
 const hintRow = (hint: string) => ({

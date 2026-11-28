@@ -409,12 +409,14 @@ export const agentType = (type: string) => (type.split(':').pop() ?? type).toLow
 const LIVE = new Set(['pending', 'running', 'waiting']);
 const ENDED: Record<string, Status> = { completed: 'done', failed: 'failed', killed: 'stopped' };
 
+type Listed = Pick<AgentInfo, 'id' | 'description' | 'type' | 'status' | 'name'>;
+
 /**
  * The cards brought in line with the engine's own list: a live agent the sidebar never saw spawn
  * gets a card from now, and a running card whose agent the engine says has ended is closed.
  * The same array comes back when nothing changed.
  */
-export const merge = (cards: Agent[], listed: readonly AgentInfo[], now: number): Agent[] => {
+export const merge = (cards: Agent[], listed: readonly Listed[], now: number): Agent[] => {
   let hasChanged = false;
   const next = cards.map((card) => {
     const ended = ENDED[listed.find((a) => a.id === card.id)?.status ?? ''];

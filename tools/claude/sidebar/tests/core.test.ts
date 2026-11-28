@@ -278,7 +278,7 @@ test("a response's usage that is not a finite number counts as none", () => {
 });
 
 test('the engine list opens cards for waiting agents, fails failed ones, and leaves ended cards be', () => {
-  const info = (id: string, status: AgentInfo['status'], name?: string): AgentInfo => ({
+  const info = (id: string, status: AgentInfo['status'], name?: string) => ({
     id,
     description: `task ${id}`,
     type: 'general-purpose',

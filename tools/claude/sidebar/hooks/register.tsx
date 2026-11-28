@@ -574,17 +574,19 @@ const measureAgents = async ($: EngineInterface, ids: readonly string[]) => {
 
 let measuring: { cancel: () => void } | undefined;
 
-let isTicking = false;
+/** When the pending tick was asked for; 0 when none is. */
+let tickAskedAt = 0;
 
 /**
  * Moves `tick` on in a second, for the clocks of a pane drawn where no surface module runs: only the
- * panes that read it draw again, and that redraw asks for the next, so the ticks stop with them.
+ * panes that read it draw again, and that redraw asks for the next, so the ticks stop with them. A
+ * tick a hook refused never runs, so one asked for over two seconds ago no longer holds the next.
  */
-const tickLater = ($: EngineInterface) => {
-  if (isTicking) return;
-  isTicking = true;
+const tickLater = ($: EngineInterface, now: number) => {
+  if (now - tickAskedAt < 2000) return;
+  tickAskedAt = now;
   $.clock.after(1000, () => {
-    isTicking = false;
+    tickAskedAt = 0;
     void update($, tick, (n) => n + 1).catch(() => undefined);
   });
 };
@@ -923,6 +925,10 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const els = $.ui.resolve(e);
     const { Box, Text, Button } = els;
+    // A clock that ticks by itself where the surface runs surface modules (the terminal, the desktop).
+    // VS Code and the mobile app may list `Client` but draw nothing for one, so there the clock is a
+    // reading the pane draws again every second.
+    const isLive = 'Client' in els && (e.surface === 'terminal' || e.surface === 'desktop');
     const [
       m,
       u,
@@ -955,19 +961,13 @@ export const register: Register = (on) => {
       $.session.turns().catch(() => 0),
       read($, isMcpOpen),
       $.tool.list().catch(() => []),
+      isLive ? undefined : read($, tick),
     ]);
+    if (!isLive) tickLater($, now);
     // The pane's padding at its sides: the body less those cells each side.
     const W = Math.max(12, e.props.bodyColumns - PAD_X * 2);
     const viewed = e.props.view.agentId;
 
-    // A clock that ticks by itself where the surface runs surface modules (the terminal, the desktop).
-    // VS Code and the mobile app may list `Client` but draw nothing for one, so there the clock is a
-    // reading the pane draws again every second.
-    const isLive = 'Client' in els && (e.surface === 'terminal' || e.surface === 'desktop');
-    if (!isLive) {
-      await read($, tick);
-      tickLater($);
-    }
     const clock = (key: string, since: number, color: string) =>
       isLive ? (
         <els.Client key={key} module="./elapsed.tsx" props={{ since, now, color }} />
