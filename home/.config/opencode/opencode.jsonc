@@ -1,29 +1,35 @@
 {
-  "model": "claude-agent/sonnet",
+  "model": "anthropic/claude-opus-5-5",
 
   "agents": {
     "title": {
-      "model": "claude-agent/haiku#low",
+      "model": "anthropic/claude-haiku-5-5#low",
     },
 
-    "plan": {
-      "model": "claude-agent/opus#medium",
-    },
+    "plan": {},
 
     "build": {
-      "model": "claude-agent/sonnet#medium",
+      "model": "anthropic/claude-opus-5-5#high",
     },
 
-    "explore": {
-      "model": "claude-agent/haiku#low",
-    },
+    "explore": {},
 
     "compaction": {
-      "model": "claude-agent/opus#high",
+      "model": "anthropic/claude-opus-5-5#high",
     },
 
-    "general": {
-      "model": "claude-agent/sonnet#medium",
+    "general": {},
+    "explorer": {
+      "model": "anthropic/claude-haiku-5-5#low",
+    },
+    "worker": {
+      "model": "anthropic/claude-sonnet-5-5#high",
+    },
+    "reviewer": {
+      "model": "anthropic/claude-opus-5-5#high",
+    },
+    "spec-reviewer": {
+      "model": "anthropic/claude-opus-5-5#high",
     },
   },
 

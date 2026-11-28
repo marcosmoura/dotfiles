@@ -6,24 +6,24 @@
       "model": "openai/gpt-6.1-sol#medium",
       "agents": {
         "title": {
-          "model": "openai/gpt-6-luna#low"
+          "model": "openai/gpt-6-luna#low",
         },
         "plan": {
-          "model": "openai/gpt-6.1-sol#medium"
+          "model": "openai/gpt-6.1-sol#medium",
         },
         "build": {
-          "model": "openai/gpt-6.1-terra#medium"
+          "model": "openai/gpt-6.1-terra#medium",
         },
         "explore": {
-          "model": "openai/gpt-6-luna#low"
+          "model": "openai/gpt-6-luna#low",
         },
         "compaction": {
-          "model": "openai/gpt-6.1-sol#medium"
+          "model": "openai/gpt-6.1-sol#medium",
         },
         "general": {
-          "model": "openai/gpt-6.1-sol#medium"
-        }
-      }
+          "model": "openai/gpt-6.1-sol#medium",
+        },
+      },
     },
 
     "opencode-free": {
@@ -32,24 +32,24 @@
       "model": "opencode/deepseek-v4.1-flash-free#high",
       "agents": {
         "title": {
-          "model": "opencode/deepseek-v4.1-flash-free#low"
+          "model": "opencode/deepseek-v4.1-flash-free#low",
         },
         "plan": {
-          "model": "opencode/deepseek-v4.1-flash-free#high"
+          "model": "opencode/deepseek-v4.1-flash-free#high",
         },
         "build": {
-          "model": "opencode/deepseek-v4.1-flash-free#high"
+          "model": "opencode/deepseek-v4.1-flash-free#high",
         },
         "explore": {
-          "model": "opencode/deepseek-v4.1-flash-free#low"
+          "model": "opencode/deepseek-v4.1-flash-free#low",
         },
         "compaction": {
-          "model": "opencode/deepseek-v4.1-flash-free#high"
+          "model": "opencode/deepseek-v4.1-flash-free#high",
         },
         "general": {
-          "model": "opencode/deepseek-v4.1-flash-free#high"
-        }
-      }
+          "model": "opencode/deepseek-v4.1-flash-free#high",
+        },
+      },
     },
 
     "opencode-go": {
@@ -58,24 +58,24 @@
       "model": "opencode-go/deepseek-v4.1-flash#high",
       "agents": {
         "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "plan": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
+          "model": "opencode-go/deepseek-v4.1-flash#high",
         },
         "build": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
+          "model": "opencode-go/deepseek-v4.1-flash#high",
         },
         "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "compaction": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
+          "model": "opencode-go/deepseek-v4.1-flash#high",
         },
         "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
-        }
-      }
+          "model": "opencode-go/deepseek-v4.1-flash#high",
+        },
+      },
     },
 
     "anthropic": {
@@ -84,24 +84,39 @@
       "model": "claude-agent/sonnet#medium",
       "agents": {
         "title": {
-          "model": "claude-agent/haiku#low"
+          "model": "claude-agent/haiku#low",
         },
         "plan": {
-          "model": "claude-agent/opus#medium"
+          "model": "claude-agent/opus#medium",
         },
         "build": {
-          "model": "claude-agent/sonnet#medium"
+          "model": "claude-agent/sonnet#medium",
         },
         "explore": {
-          "model": "claude-agent/haiku#low"
+          "model": "claude-agent/haiku#low",
         },
         "compaction": {
-          "model": "claude-agent/opus#high"
+          "model": "claude-agent/opus#high",
         },
         "general": {
-          "model": "claude-agent/sonnet#medium"
-        }
-      }
+          "model": "claude-agent/sonnet#medium",
+        },
+      },
+    },
+
+    "anthropic-api": {
+      "description": "Anthropic Models",
+      "color": "#d97757",
+      "model": "anthropic/claude-opus-5-5#high",
+      "agents": {
+        "title": { "model": "anthropic/claude-haiku-5-5#low" },
+        "build": { "model": "anthropic/claude-opus-5-5#high" },
+        "compaction": { "model": "anthropic/claude-opus-5-5#high" },
+        "explorer": { "model": "anthropic/claude-haiku-5-5#low" },
+        "worker": { "model": "anthropic/claude-sonnet-5-5#high" },
+        "reviewer": { "model": "anthropic/claude-opus-5-5#high" },
+        "spec-reviewer": { "model": "anthropic/claude-opus-5-5#high" },
+      },
     },
 
     "mixed-anthropic": {
@@ -110,24 +125,24 @@
       "model": "claude-agent/opus#medium",
       "agents": {
         "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "plan": {
-          "model": "claude-agent/opus#medium"
+          "model": "claude-agent/opus#medium",
         },
         "build": {
-          "model": "claude-agent/opus#medium"
+          "model": "claude-agent/opus#medium",
         },
         "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "compaction": {
-          "model": "claude-agent/opus#high"
+          "model": "claude-agent/opus#high",
         },
         "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
-        }
-      }
+          "model": "opencode-go/deepseek-v4.1-flash#high",
+        },
+      },
     },
 
     "mixed-openai": {
@@ -136,24 +151,24 @@
       "model": "openai/gpt-6.1-sol#medium",
       "agents": {
         "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "plan": {
-          "model": "openai/gpt-6.1-sol#medium"
+          "model": "openai/gpt-6.1-sol#medium",
         },
         "build": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
+          "model": "opencode-go/deepseek-v4.1-flash#high",
         },
         "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low"
+          "model": "opencode-go/deepseek-v4.1-flash#low",
         },
         "compaction": {
-          "model": "openai/gpt-6.1-sol#high"
+          "model": "openai/gpt-6.1-sol#high",
         },
         "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high"
-        }
-      }
-    }
-  }
+          "model": "opencode-go/deepseek-v4.1-flash#high",
+        },
+      },
+    },
+  },
 }
