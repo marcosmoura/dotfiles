@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Make the CortexKit plugins' sidebar blocks (Magic Context and AFT) line up
+# with OpenCode's own sidebar sections.
+#
+# Neither plugin has a setting for this, so their compiled TUI in OpenCode's
+# npm cache is edited in place: each block loses its border and padding (which
+# indented it from MCP, Subagents and the rest), and its header loses the
+# accent-colored badge, leaving plain bold text like the host's headers.
+#
+# OpenCode reinstalls a plugin into a fresh cache directory on every update,
+# which drops the patch. A launchd agent (installed by `mise run tools`) runs
+# this with --wait whenever that happens. Safe to run repeatedly.
+set -euo pipefail
+
+cache="${HOME}/.cache/opencode/npm/@cortexkit"
+targets="mc-sidebar aft-panel aft-header"
+
+# Set what one target edits: the cached package (`pkg`), the file inside each
+# copy (`rel`), whole lines to drop (`drop`) and pairs of exact text, upstream
+# then replacement (`swap`).
+# shellcheck disable=SC2016 # literal source text, nothing to expand
+target() {
+  case "$1" in
+  mc-sidebar)
+    pkg="opencode-magic-context"
+    rel="src/tui-compiled/slots/sidebar-content.tsx"
+    # The block's border and padding, and the badge's padding. OpenTUI turns
+    # the border back on whenever a border color is set, so that goes too.
+    drop=(
+      '    _$setProp(_el$25, "border", SINGLE_BORDER);'
+      '    _$setProp(_el$25, "paddingTop", 1);'
+      '    _$setProp(_el$25, "paddingBottom", 1);'
+      '    _$setProp(_el$25, "paddingLeft", 1);'
+      '    _$setProp(_el$25, "paddingRight", 1);'
+      '    _$setProp(_el$27, "paddingLeft", 1);'
+      '    _$setProp(_el$27, "paddingRight", 1);'
+      '      _v$11 !== _p$.e && (_p$.e = _$setProp(_el$25, "borderColor", _v$11, _p$.e));'
+    )
+    # No badge background, and the label in the theme's text color.
+    swap=(
+      '_v$12 = props.theme.accent,' '_v$12 = "transparent",'
+      '_v$13 = badgeTextColor(props.theme.accent, props.theme.background),' '_v$13 = props.theme.text,'
+    )
+    ;;
+  aft-panel)
+    pkg="aft-opencode"
+    rel="src/tui-compiled/sidebar-view.tsx"
+    # The block's border, border color and padding.
+    drop=(
+      '    _$setProp(_el$24, "border", SINGLE_BORDER);'
+      '    _$setProp(_el$24, "paddingTop", 1);'
+      '    _$setProp(_el$24, "paddingBottom", 1);'
+      '    _$setProp(_el$24, "paddingLeft", 1);'
+      '    _$setProp(_el$24, "paddingRight", 1);'
+      '    _$effect(_$p => _$setProp(_el$24, "borderColor", props.palette.border, _$p));'
+    )
+    swap=()
+    ;;
+  aft-header)
+    pkg="aft-opencode"
+    rel="src/tui-compiled/shared-sidebar-host.tsx"
+    # The badge's padding, background and inverted label color.
+    drop=(
+      '      _$setProp(_el$44, "paddingLeft", 1);'
+      '      _$setProp(_el$44, "paddingRight", 1);'
+    )
+    swap=(
+      'var _v$14 = invertBadge() ? props.theme?.accent : undefined,' 'var _v$14 = undefined,'
+      '_v$15 = invertBadge() ? props.theme?.background : context.theme.accent;' '_v$15 = context.theme.text;'
+    )
+    ;;
+  *)
+    echo "patch: unknown target $1" >&2
+    exit 1
+    ;;
+  esac
+}
+
+# A file that already has every replacement and none of the dropped lines.
+is_patched() {
+  local file="$1" line i=1
+  for line in ${drop[@]+"${drop[@]}"}; do
+    grep -qxF -- "$line" "$file" && return 1
+  done
+  while ((i < ${#swap[@]})); do
+    grep -qF -- "${swap[i]}" "$file" || return 1
+    i=$((i + 2))
+  done
+  return 0
+}
+
+# Patch every cached copy of the current target. Returns 0 when all are
+# patched, 1 when a copy's code no longer matches, 2 when a copy is still being
+# installed (or none is installed yet).
+patch_target() {
+  local dir file line old new i status=0 found=0
+  for dir in "$cache/$pkg"@*/*/; do
+    [[ -d "$dir" ]] || continue
+    found=1
+    file="${dir}node_modules/@cortexkit/$pkg/$rel"
+    if [[ ! -f "$file" ]]; then
+      ((status == 1)) || status=2
+      continue
+    fi
+    # shellcheck disable=SC2310 # a non-zero status here is an answer, not an error
+    is_patched "$file" && continue
+    for line in ${drop[@]+"${drop[@]}"}; do
+      LINE="$line" perl -0pi -e 's/^\Q$ENV{LINE}\E\n//mg' "$file"
+    done
+    i=0
+    while ((i < ${#swap[@]})); do
+      old="${swap[i]}"
+      new="${swap[i + 1]}"
+      i=$((i + 2))
+      OLD="$old" NEW="$new" perl -0pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$file"
+    done
+    # shellcheck disable=SC2310 # a non-zero status here is an answer, not an error
+    if is_patched "$file"; then
+      echo "patched: $file"
+    else
+      echo "patch: layout changed upstream, not fully patched: $file" >&2
+      status=1
+    fi
+  done
+  if ((! found)); then
+    echo "patch: no cached $pkg found under $cache (start OpenCode once first)" >&2
+    return 2
+  fi
+  return "$status"
+}
+
+# The worst status over all targets: 1 beats 2 beats 0.
+patch_all() {
+  local name result worst=0
+  for name in $targets; do
+    target "$name"
+    result=0
+    # shellcheck disable=SC2310 # a non-zero status here is an answer, not an error
+    patch_target || result=$?
+    if ((result == 1)); then
+      worst=1
+    elif ((result == 2 && worst == 0)); then
+      worst=2
+    fi
+  done
+  return "$worst"
+}
+
+# --wait (used by the launchd agent, which fires as soon as OpenCode creates a
+# new cache folder): retry while a copy is still being installed, up to 2 min.
+waited=0
+while true; do
+  status=0
+  # shellcheck disable=SC2310 # a non-zero status here is an answer, not an error
+  patch_all || status=$?
+  if [[ "${1:-}" != "--wait" ]] || ((status != 2 || waited >= 120)); then
+    break
+  fi
+  sleep 5
+  waited=$((waited + 5))
+done
+if ((status == 2)) && [[ "${1:-}" == "--wait" ]]; then
+  echo "patch: gave up waiting for a CortexKit plugin install to finish" >&2
+fi
+# A copy that is still installing (or none at all) is not a failure.
+((status == 1)) && exit 1
+exit 0
