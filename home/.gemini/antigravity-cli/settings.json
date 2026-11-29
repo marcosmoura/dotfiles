@@ -1,0 +1,6 @@
+{
+  "model": "Gemini 4 Neon (High)",
+  "trustedWorkspaces": [
+    "/Users/marcosmoura/Projects/deck"
+  ]
+}

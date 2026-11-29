@@ -79,6 +79,16 @@ home/.claude/*
 !home/.claude/settings.json
 !home/.claude/themes/
 
+# Antigravity (allow specific config files). MCP servers stay out: their
+# headers can hold keys.
+home/.gemini/*
+!home/.gemini/config/
+home/.gemini/config/*
+!home/.gemini/config/config.json
+!home/.gemini/antigravity-cli/
+home/.gemini/antigravity-cli/*
+!home/.gemini/antigravity-cli/settings.json
+
 # OpenCode specific files
 home/.config/opencode/plugins/deck/
 
