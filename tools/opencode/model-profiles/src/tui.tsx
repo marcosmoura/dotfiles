@@ -1,5 +1,6 @@
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { Plugin } from "@opencode/plugin/tui";
 import { applyPlan, readConfigState } from "./config.js";
 import {
@@ -151,6 +152,26 @@ export default Plugin.define({
       }
     };
 
+    /** Yield `/profile` to `agent-workflow` when the current repo defines workflow profiles. */
+    const hasWorkflowProfiles = (): boolean => {
+      try {
+        let dir = location().directory;
+        for (;;) {
+          const wf = join(dir, ".agents", "workflow.json");
+          if (existsSync(wf)) {
+            const parsed = JSON.parse(readFileSync(wf, "utf8")) as { profiles?: unknown };
+            return typeof parsed.profiles === "object" && parsed.profiles !== null;
+          }
+          if (existsSync(join(dir, ".git"))) return false;
+          const parent = dirname(dir);
+          if (parent === dir) return false;
+          dir = parent;
+        }
+      } catch {
+        return false;
+      }
+    };
+
     // keymap.layer() resolves the TUI's Keymap provider at call time, but
     // setup() runs outside the component tree, so calling it directly throws
     // "Keymap.Provider is missing". The always-mounted "app" slot gives the
@@ -167,7 +188,7 @@ export default Plugin.define({
               title: "Switch model profile",
               group: "Model",
               slash: { name: "profile", arguments: true },
-              enabled: () => true,
+              enabled: () => !hasWorkflowProfiles(),
               suggested: true,
               run: async (input: string | undefined) => {
                 const name = input?.trim();
