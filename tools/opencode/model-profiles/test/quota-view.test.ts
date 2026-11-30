@@ -14,10 +14,16 @@ const { registerQuotaSidebar } = await import("../src/quota-view.js");
 type Model = { providerID: string; modelID: string } | undefined;
 
 function makeHost(
-  options: { model?: Model; quota?: () => Promise<Quota>; cached?: Record<string, unknown> } = {},
+  options: {
+    model?: Model;
+    quota?: () => Promise<Quota>;
+    cached?: Record<string, unknown>;
+    spend?: () => Promise<number | undefined>;
+  } = {},
 ) {
   const [model, setModel] = createStore({ current: options.model && { ...options.model } });
   const calls: string[] = [];
+  const inputs: Array<{ providerID: string; modelID?: string }> = [];
   const listeners: Record<string, Array<() => void>> = {};
   let render: (() => JSX.Element) | undefined;
   let unregistered = 0;
@@ -55,13 +61,19 @@ function makeHost(
       },
       location: {
         default: () => ({ directory: "/repo" }),
-        provider: { list: () => [{ id: "anthropic", name: "Anthropic" }] },
+        provider: {
+          list: () => [
+            { id: "anthropic", name: "Anthropic" },
+            { id: "google", name: "Google" },
+          ],
+        },
       },
     },
     client: {
       rpc: () => ({
-        quota: async ({ providerID }: { providerID: string }) => {
-          calls.push(providerID);
+        quota: async (input: { providerID: string; modelID?: string }) => {
+          calls.push(input.providerID);
+          inputs.push(input);
           return (options.quota ?? (async () => ({ status: "unsupported" }) as Quota))();
         },
       }),
@@ -76,11 +88,16 @@ function makeHost(
     },
   };
 
-  const cleanup = registerQuotaSidebar(context as never, () => ({ name: "go", color: "#ff8800" }));
+  const cleanup = registerQuotaSidebar(
+    context as never,
+    () => ({ name: "go", color: "#ff8800" }),
+    options.spend ?? (async () => undefined),
+  );
   cleanups.push(cleanup);
 
   return {
     calls,
+    inputs,
     cleanup,
     unregistered: () => unregistered,
     listeners: (type: string) => listeners[type]?.length ?? 0,
@@ -191,6 +208,42 @@ describe("quota sidebar rendering", () => {
     ).toBe("unavailable");
   });
 
+  test("adds this month's spend for Anthropic when an Admin key reports it", async () => {
+    const withMeters = makeHost({
+      model: ANTHROPIC,
+      quota: async () => ({ status: "ok", meters: [{ label: "req", percent: 2 }] }),
+      spend: async () => 12.345,
+    });
+    expect((await frameOf(withMeters)).frame.slice(2)).toEqual([
+      "● req 2%",
+      "$12.35 spent this month",
+    ]);
+
+    const noRequests = makeHost({
+      model: ANTHROPIC,
+      quota: async () => ({ status: "unsupported", hint: "no requests yet" }),
+      spend: async () => 0,
+    });
+    expect((await frameOf(noRequests)).frame.slice(2)).toEqual(["$0.00 spent this month"]);
+
+    const failing = makeHost({
+      model: ANTHROPIC,
+      quota: async () => ({ status: "unsupported", hint: "no requests yet" }),
+      spend: async () => {
+        throw new Error("HTTP 401");
+      },
+    });
+    expect((await frameOf(failing)).frame.slice(2)).toEqual(["unavailable"]);
+
+    let asked = false;
+    const other = makeHost({
+      model: { providerID: "openai", modelID: "gpt" },
+      spend: async () => ((asked = true), 1),
+    });
+    expect((await frameOf(other)).frame.slice(2)).toEqual(["n/a"]);
+    expect(asked).toBe(false);
+  });
+
   test("shows a placeholder while loading", async () => {
     const host = makeHost({ model: ANTHROPIC, quota: () => new Promise(() => {}) });
     const { frame } = await frameOf(host);
@@ -255,6 +308,55 @@ describe("quota sidebar cache", () => {
     });
     expect((await frameOf(host)).frame[2]).toBe("● 7d 9%");
     expect(host.calls).toEqual(["anthropic"]);
+  });
+
+  const ANTIGRAVITY_QUOTA: Quota = {
+    status: "ok",
+    meters: [
+      { label: "Claude", percent: 10 },
+      { label: "Gemini Pro", percent: 20 },
+      { label: "Gemini Flash", percent: 30 },
+    ],
+  };
+
+  test("an Antigravity model sends its ID and shows every pool", async () => {
+    const host = makeHost({
+      model: { providerID: "google", modelID: "antigravity-claude-sonnet-4-5" },
+      quota: async () => ANTIGRAVITY_QUOTA,
+    });
+    const { frame } = await frameOf(host);
+    expect(frame[1]).toBe("Model Provider: Google");
+    expect(frame[2]).toBe("● Claude 10% · Gemini Pro 20% · Gemini Flash 30%");
+    expect(host.inputs).toEqual([
+      { providerID: "google", modelID: "antigravity-claude-sonnet-4-5" },
+    ]);
+  });
+
+  test("Antigravity models share one entry, apart from native Google", async () => {
+    const native: Quota = { status: "unsupported", hint: "API key" };
+    const host = makeHost({
+      model: { providerID: "google", modelID: "antigravity-claude-sonnet-4-5" },
+      quota: async () =>
+        host.inputs.at(-1)?.modelID?.startsWith("antigravity-") ? ANTIGRAVITY_QUOTA : native,
+    });
+    const { setup } = await frameOf(host);
+
+    host.select({ providerID: "google", modelID: "antigravity-gemini-3-pro" });
+    await flush();
+    await setup.renderOnce();
+    expect(lines(setup.captureCharFrame())[2]).toBe(
+      "● Claude 10% · Gemini Pro 20% · Gemini Flash 30%",
+    );
+    expect(host.inputs).toHaveLength(1);
+
+    host.select({ providerID: "google", modelID: "gemini-2.5-pro" });
+    await flush();
+    await setup.renderOnce();
+    expect(lines(setup.captureCharFrame())[2]).toBe("API key");
+    expect(host.inputs).toEqual([
+      { providerID: "google", modelID: "antigravity-claude-sonnet-4-5" },
+      { providerID: "google" },
+    ]);
   });
 
   test("cleanup unregisters the slot and the idle listener", () => {

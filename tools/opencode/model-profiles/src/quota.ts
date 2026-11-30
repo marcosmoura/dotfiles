@@ -15,7 +15,8 @@ export interface Meter {
 }
 
 export type Quota =
-  | { status: "ok"; meters: Meter[] }
+  /** `monthSpend`: USD spent this calendar month (UTC), when an Admin API key reports it. */
+  | { status: "ok"; meters: Meter[]; monthSpend?: number }
   /** No quota source; `hint` (shown instead of `n/a`) says why when known. */
   | { status: "unsupported"; hint?: string }
   | { status: "error"; message: string };
@@ -148,6 +149,63 @@ export function parseAnthropicRateLimits(headers: Headers): Meter[] {
   return meters;
 }
 
+// --- Anthropic Admin API key (organization spend) ---
+
+/**
+ * There is no endpoint for the prepaid credit balance; the Admin API cost
+ * report is the closest: spend per day, in cents as decimal strings.
+ */
+export const ANTHROPIC_COST_URL = "https://api.anthropic.com/v1/organizations/cost_report";
+
+export function parseAnthropicCost(body: unknown): { dollars: number; nextPage?: string } {
+  if (!isObject(body) || !Array.isArray(body.data)) throw new Error("unexpected cost response");
+  let cents = 0;
+  for (const bucket of body.data) {
+    if (!isObject(bucket) || !Array.isArray(bucket.results)) continue;
+    for (const result of bucket.results) {
+      if (!isObject(result) || result.currency !== "USD") continue;
+      const amount = Number(result.amount);
+      if (Number.isFinite(amount)) cents += amount;
+    }
+  }
+  const nextPage =
+    body.has_more === true && typeof body.next_page === "string" ? body.next_page : undefined;
+  return { dollars: cents / 100, ...(nextPage ? { nextPage } : {}) };
+}
+
+/** USD spent since the start of the current month (UTC). */
+export async function fetchAnthropicMonthSpend(
+  adminKey: string,
+  fetcher: Fetch,
+  now: number,
+): Promise<number> {
+  const today = new Date(now);
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+  let dollars = 0;
+  let page: string | undefined;
+  do {
+    const url = new URL(ANTHROPIC_COST_URL);
+    url.searchParams.set("starting_at", start);
+    url.searchParams.set("limit", "31");
+    if (page) url.searchParams.set("page", page);
+    const response = await fetcher(url.toString(), {
+      headers: {
+        "x-api-key": adminKey,
+        "anthropic-version": "2023-06-01",
+        accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Anthropic cost report: HTTP ${response.status}`);
+    const result = parseAnthropicCost(await response.json());
+    dollars += result.dollars;
+    page = result.nextPage;
+  } while (page);
+  return dollars;
+}
+
 /** A window whose reset has passed is empty again. */
 export function expireMeters(meters: Meter[], now: number): Meter[] {
   return meters.map((item) =>
@@ -243,6 +301,87 @@ export async function fetchGoUsage(key: string, fetcher: Fetch): Promise<Meter[]
   return parseGoUsage(await response.json());
 }
 
+// --- Antigravity (google provider, antigravity-* models) ---
+
+/** opencode-antigravity-auth serves Antigravity models as `google/antigravity-*`. */
+export const isAntigravityModel = (modelID: string): boolean => modelID.startsWith("antigravity-");
+
+/** The endpoint opencode-antigravity-auth reads quota from. */
+export const ANTIGRAVITY_USAGE_URL =
+  "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
+export const ANTIGRAVITY_USER_AGENT =
+  "antigravity/hub/2.24.0 (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)";
+
+const ANTIGRAVITY_GROUPS = ["Claude", "Gemini Pro", "Gemini Flash"] as const;
+type AntigravityGroup = (typeof ANTIGRAVITY_GROUPS)[number];
+
+const antigravityGroup = (name: string): AntigravityGroup | undefined => {
+  if (name.includes("claude")) return "Claude";
+  if (!name.includes("gemini")) return undefined;
+  return name.includes("flash") ? "Gemini Flash" : "Gemini Pro";
+};
+
+/**
+ * `{ models: { [id]: { displayName, modelName, disabled, quotaInfo: { remainingFraction, resetTime } } } }`.
+ * Models share a pool per group; each group reports its most used model.
+ */
+export function parseAntigravityUsage(body: unknown): Meter[] {
+  if (!isObject(body) || !isObject(body.models)) {
+    throw new Error("unexpected Antigravity usage response");
+  }
+  const pools = new Map<AntigravityGroup, { remaining: number; resetsAt?: number }>();
+  for (const [modelID, model] of Object.entries(body.models)) {
+    if (!isObject(model) || model.disabled === true || !isObject(model.quotaInfo)) continue;
+    const name = [modelID, model.displayName, model.modelName]
+      .filter((part) => typeof part === "string")
+      .join(" ")
+      .toLowerCase();
+    const group = antigravityGroup(name);
+    if (!group) continue;
+    // A quota without a readable fraction is treated as exhausted.
+    const remaining = Math.min(1, Math.max(0, num(model.quotaInfo.remainingFraction) ?? 0));
+    const resetsAt = toMillis(model.quotaInfo.resetTime);
+    const pool = pools.get(group);
+    if (!pool || remaining < pool.remaining) {
+      pools.set(group, { remaining, ...(resetsAt !== undefined ? { resetsAt } : {}) });
+    } else if (
+      remaining === pool.remaining &&
+      pool.resetsAt === undefined &&
+      resetsAt !== undefined
+    ) {
+      pool.resetsAt = resetsAt;
+    }
+  }
+  return ANTIGRAVITY_GROUPS.flatMap((label) => {
+    const pool = pools.get(label);
+    if (!pool) return [];
+    const percent = (1 - pool.remaining) * 100;
+    return [
+      {
+        label,
+        percent,
+        ...(pool.resetsAt !== undefined ? { resetsAt: pool.resetsAt } : {}),
+        ...(percent >= 100 ? { limited: true } : {}),
+      },
+    ];
+  });
+}
+
+export async function fetchAntigravityUsage(token: string, fetcher: Fetch): Promise<Meter[]> {
+  const response = await fetcher(ANTIGRAVITY_USAGE_URL, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      "user-agent": ANTIGRAVITY_USER_AGENT,
+    },
+    body: "{}",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Antigravity usage: HTTP ${response.status}`);
+  return parseAntigravityUsage(await response.json());
+}
+
 // --- Formatting ---
 
 export function formatDuration(ms: number): string {
@@ -252,6 +391,11 @@ export function formatDuration(ms: number): string {
   if (hours < 24) return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
   const days = Math.floor(hours / 24);
   return `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+}
+
+/** `$12.34`. */
+export function formatSpend(dollars: number): string {
+  return `$${dollars.toFixed(2)}`;
 }
 
 /** `5h 23%`. */

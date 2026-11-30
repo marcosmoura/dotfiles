@@ -170,6 +170,78 @@ describe("lookupQuota", () => {
     });
   });
 
+  const ANTIGRAVITY_USAGE = {
+    models: {
+      "claude-sonnet-4-5": { quotaInfo: { remainingFraction: 0.5 } },
+      "gemini-3-pro": { quotaInfo: { remainingFraction: 1 } },
+      "gemini-3-flash": { quotaInfo: { remainingFraction: 0.25 } },
+    },
+  };
+
+  test("an Antigravity model reads its pools with the Google OAuth token", async () => {
+    const seen: string[] = [];
+    const { value } = deps({
+      fetch: async (url, init) => {
+        seen.push(`${init?.method} ${url} ${new Headers(init?.headers).get("authorization")}`);
+        return new Response(JSON.stringify(ANTIGRAVITY_USAGE));
+      },
+    });
+    expect(await lookupQuota("google", value, "antigravity-claude-sonnet-4-5")).toEqual({
+      status: "ok",
+      meters: [
+        { label: "Claude", percent: 50 },
+        { label: "Gemini Pro", percent: 0 },
+        { label: "Gemini Flash", percent: 75 },
+      ],
+    });
+    expect(seen).toEqual([
+      "POST https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels Bearer tok",
+    ]);
+  });
+
+  test("a native Google model does not ask Antigravity", async () => {
+    const { value, urls } = deps();
+    expect(await lookupQuota("google", value, "gemini-2.5-pro")).toEqual({ status: "unsupported" });
+    expect(await lookupQuota("google", value)).toEqual({ status: "unsupported" });
+    // Only the google provider serves Antigravity models.
+    expect(await lookupQuota("other", value, "antigravity-claude")).toEqual({
+      status: "unsupported",
+    });
+    expect(urls).toEqual([]);
+  });
+
+  test("an Antigravity model without an OAuth credential says it needs one", async () => {
+    const { value, urls } = deps({ credentialOf: async () => ({ type: "key", key: "k" }) });
+    expect(await lookupQuota("google", value, "antigravity-gemini-3-pro")).toEqual({
+      status: "unsupported",
+      hint: "Antigravity OAuth",
+    });
+    expect(await lookupQuota("google", value, "gemini-2.5-pro")).toEqual({
+      status: "unsupported",
+      hint: "API key",
+    });
+    expect(urls).toEqual([]);
+  });
+
+  test("an expired Antigravity sign-in is an error, without a request", async () => {
+    const { value, urls } = deps({
+      credentialOf: async () => ({ type: "oauth", access: "tok", expires: Date.now() - 1 }),
+    });
+    expect(await lookupQuota("google", value, "antigravity-gemini-3-pro")).toEqual({
+      status: "error",
+      message: "google sign-in expired",
+    });
+    expect(urls).toEqual([]);
+  });
+
+  test("a failed Antigravity request becomes an error quota", async () => {
+    const { value } = deps({ fetch: async () => new Response("", { status: 401 }) });
+    expect(await lookupQuota("google", value, "antigravity-gemini-3-flash")).toEqual({
+      status: "error",
+      message: "Antigravity usage: HTTP 401",
+    });
+  });
+
   test("a failing credential lookup becomes an error quota", async () => {
     const { value } = deps({
       credentialOf: async () => {
@@ -254,7 +326,10 @@ describe("cachedClaudeAgentQuota", () => {
 describe("serverPlugin", () => {
   type Handler = (input: { model: { providerID: string }; response: { headers: Headers } }) => void;
 
-  function makeContext(connection: unknown = { id: "conn" }) {
+  function makeContext(
+    connection: unknown = { id: "conn" },
+    credential: unknown = { type: "key", key: "k" },
+  ) {
     const state = {
       hook: undefined as { name: string; handler: Handler; filter: unknown } | undefined,
       rpc: undefined as
@@ -278,7 +353,7 @@ describe("serverPlugin", () => {
       integration: {
         connection: {
           active: async () => connection,
-          resolve: async () => ({ type: "key", key: "k" }),
+          resolve: async () => credential,
         },
       },
       rpc: {
@@ -337,6 +412,28 @@ describe("serverPlugin", () => {
 
     await cleanup();
     expect(state.disposed).toEqual(["rpc", "hook"]);
+  });
+
+  test("the RPC passes the model on, so Antigravity models get their own answer", async () => {
+    // The OAuth credential is expired, so the lookup stops before any request.
+    const { context, state } = makeContext(undefined, {
+      type: "oauth",
+      access: "tok",
+      expires: Date.now() - 1,
+    });
+    await serverPlugin.setup(context as never);
+    expect(
+      await state.rpc!.quota({ providerID: "google", modelID: "antigravity-claude-sonnet-4-5" }),
+    ).toEqual({ status: "error", message: "google sign-in expired" });
+
+    const apiKey = makeContext();
+    await serverPlugin.setup(apiKey.context as never);
+    expect(
+      await apiKey.state.rpc!.quota({ providerID: "google", modelID: "antigravity-gemini-3-pro" }),
+    ).toEqual({ status: "unsupported", hint: "Antigravity OAuth" });
+    expect(
+      await apiKey.state.rpc!.quota({ providerID: "google", modelID: "gemini-2.5-pro" }),
+    ).toEqual({ status: "unsupported", hint: "API key" });
   });
 
   test("an unknown provider or no active connection is unsupported", async () => {

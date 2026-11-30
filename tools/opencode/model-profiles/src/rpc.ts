@@ -22,7 +22,7 @@ export const ModelProfilesRpc = Rpc.define({
     quota: {
       input: {
         type: "object",
-        properties: { providerID: { type: "string" } },
+        properties: { providerID: { type: "string" }, modelID: { type: "string" } },
         required: ["providerID"],
         additionalProperties: false,
       },

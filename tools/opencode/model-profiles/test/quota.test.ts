@@ -1,14 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import {
   claudeCodeLogin,
+  ANTHROPIC_COST_URL,
+  ANTIGRAVITY_USAGE_URL,
+  ANTIGRAVITY_USER_AGENT,
+  fetchAntigravityUsage,
+  isAntigravityModel,
+  parseAntigravityUsage,
   expireMeters,
+  fetchAnthropicMonthSpend,
   fetchAnthropicUsage,
   formatDuration,
+  formatSpend,
   fetchGoUsage,
   formatMeter,
   GO_USAGE_URL,
   nextReset,
   openCodeQuota,
+  parseAnthropicCost,
   parseGoUsage,
   parseAnthropicRateLimits,
   parseAnthropicUsage,
@@ -22,6 +31,59 @@ const respond =
     calls.push({ url, ...(init ? { init } : {}) });
     return new Response(JSON.stringify(body), { status });
   };
+
+describe("Anthropic cost report", () => {
+  const bucket = (...amounts: Array<[string, string]>) => ({
+    starting_at: "2026-11-01T00:00:00Z",
+    ending_at: "2026-11-02T00:00:00Z",
+    results: amounts.map(([amount, currency]) => ({ amount, currency })),
+  });
+
+  test("sums USD cents into dollars and reads the next page", () => {
+    expect(
+      parseAnthropicCost({
+        data: [bucket(["123.45", "USD"], ["50", "EUR"]), bucket(), bucket(["1000", "USD"])],
+        has_more: true,
+        next_page: "page_2",
+      }),
+    ).toEqual({ dollars: 11.2345, nextPage: "page_2" });
+    expect(parseAnthropicCost({ data: [], has_more: false, next_page: null })).toEqual({
+      dollars: 0,
+    });
+    expect(() => parseAnthropicCost({})).toThrow("unexpected cost response");
+  });
+
+  test("fetches every page since the start of the month with the Admin key", async () => {
+    const urls: string[] = [];
+    const pages = [
+      { data: [bucket(["250", "USD"])], has_more: true, next_page: "p2" },
+      { data: [bucket(["100", "USD"])], has_more: false, next_page: null },
+    ];
+    const fetcher: Fetch = async (url, init) => {
+      urls.push(url);
+      expect(new Headers(init?.headers).get("x-api-key")).toBe("sk-ant-admin-x");
+      return new Response(JSON.stringify(pages[urls.length - 1]));
+    };
+    const now = Date.parse("2026-11-28T12:34:56Z");
+    expect(await fetchAnthropicMonthSpend("sk-ant-admin-x", fetcher, now)).toBe(3.5);
+    const first = new URL(urls[0]!);
+    expect(`${first.origin}${first.pathname}`).toBe(ANTHROPIC_COST_URL);
+    expect(first.searchParams.get("starting_at")).toBe("2026-11-01T00:00:00Z");
+    expect(first.searchParams.get("page")).toBeNull();
+    expect(new URL(urls[1]!).searchParams.get("page")).toBe("p2");
+  });
+
+  test("reports HTTP failures", async () => {
+    await expect(fetchAnthropicMonthSpend("k", respond({}, 401), 0)).rejects.toThrow(
+      "Anthropic cost report: HTTP 401",
+    );
+  });
+
+  test("formats dollars", () => {
+    expect(formatSpend(11.2345)).toBe("$11.23");
+    expect(formatSpend(0)).toBe("$0.00");
+  });
+});
 
 describe("Anthropic usage", () => {
   test("reads the five-hour and seven-day windows", () => {
@@ -228,5 +290,157 @@ describe("formatting", () => {
     expect(severity({ label: "", percent: 79 })).toBe("normal");
     expect(severity({ label: "", percent: 80 })).toBe("warning");
     expect(severity({ label: "", percent: 50, limited: true })).toBe("error");
+  });
+});
+
+describe("Antigravity usage", () => {
+  const RESET_A = "2026-12-01T10:00:00Z";
+  const RESET_B = "2026-12-01T12:00:00Z";
+  const quota = (remainingFraction?: unknown, resetTime?: string) => ({
+    quotaInfo: {
+      ...(remainingFraction !== undefined ? { remainingFraction } : {}),
+      ...(resetTime ? { resetTime } : {}),
+    },
+  });
+
+  test("recognizes Antigravity model IDs", () => {
+    expect(isAntigravityModel("antigravity-claude-sonnet-4-5")).toBe(true);
+    expect(isAntigravityModel("gemini-2.5-pro")).toBe(false);
+  });
+
+  test("groups models into Claude, Gemini Pro and Gemini Flash, in that order", () => {
+    expect(
+      parseAntigravityUsage({
+        models: {
+          "gemini-3-flash": quota(0.75, RESET_A),
+          "gemini-3-pro-high": quota(0.5, RESET_B),
+          "claude-sonnet-4-5": quota(1),
+        },
+      }),
+    ).toEqual([
+      { label: "Claude", percent: 0 },
+      { label: "Gemini Pro", percent: 50, resetsAt: Date.parse(RESET_B) },
+      { label: "Gemini Flash", percent: 25, resetsAt: Date.parse(RESET_A) },
+    ]);
+  });
+
+  test("matches on display and model names, case-insensitively", () => {
+    expect(
+      parseAntigravityUsage({
+        models: {
+          m1: { displayName: "Claude Opus", ...quota(0.5) },
+          m2: { modelName: "GEMINI Flash Lite", ...quota(0.25) },
+        },
+      }),
+    ).toEqual([
+      { label: "Claude", percent: 50 },
+      { label: "Gemini Flash", percent: 75 },
+    ]);
+  });
+
+  test("a group reports its minimum with the reset of that model", () => {
+    expect(
+      parseAntigravityUsage({
+        models: {
+          "claude-a": quota(0.5, RESET_A),
+          "claude-b": quota(0.25, RESET_B),
+          "claude-c": quota(0.75, RESET_A),
+        },
+      }),
+    ).toEqual([{ label: "Claude", percent: 75, resetsAt: Date.parse(RESET_B) }]);
+
+    // A lower minimum without a reset drops the earlier reset.
+    expect(
+      parseAntigravityUsage({
+        models: { "claude-a": quota(0.5, RESET_A), "claude-b": quota(0.25) },
+      }),
+    ).toEqual([{ label: "Claude", percent: 75 }]);
+  });
+
+  test("an equal minimum keeps the existing reset, or fills a missing one", () => {
+    expect(
+      parseAntigravityUsage({
+        models: { "claude-a": quota(0.5, RESET_A), "claude-b": quota(0.5, RESET_B) },
+      }),
+    ).toEqual([{ label: "Claude", percent: 50, resetsAt: Date.parse(RESET_A) }]);
+    expect(
+      parseAntigravityUsage({
+        models: {
+          "claude-a": quota(0.5),
+          "claude-b": quota(0.5, "not a date"),
+          "claude-c": quota(0.5, RESET_B),
+        },
+      }),
+    ).toEqual([{ label: "Claude", percent: 50, resetsAt: Date.parse(RESET_B) }]);
+  });
+
+  test("skips disabled, unrelated and quota-less models", () => {
+    expect(
+      parseAntigravityUsage({
+        models: {
+          "claude-off": { disabled: true, ...quota(0) },
+          "gpt-oss-120b": quota(0),
+          "gemini-3-pro": { displayName: "Gemini 3 Pro" },
+          "chat-1": "not an object",
+          "gemini-3-flash": quota(0.5),
+        },
+      }),
+    ).toEqual([{ label: "Gemini Flash", percent: 50 }]);
+  });
+
+  test("clamps fractions and treats an unreadable one as exhausted", () => {
+    expect(
+      parseAntigravityUsage({
+        models: {
+          "claude-a": quota(1.5),
+          "gemini-pro": quota("half"),
+          "gemini-flash": quota(-0.2),
+        },
+      }),
+    ).toEqual([
+      { label: "Claude", percent: 0 },
+      { label: "Gemini Pro", percent: 100, limited: true },
+      { label: "Gemini Flash", percent: 100, limited: true },
+    ]);
+    expect(parseAntigravityUsage({ models: { "claude-a": quota() } })).toEqual([
+      { label: "Claude", percent: 100, limited: true },
+    ]);
+  });
+
+  test("rejects a malformed envelope; no models is no meters", () => {
+    for (const body of [null, [], "x", {}, { models: [] }, { models: "x" }]) {
+      expect(() => parseAntigravityUsage(body)).toThrow("unexpected Antigravity usage response");
+    }
+    expect(parseAntigravityUsage({ models: {} })).toEqual([]);
+  });
+
+  test("posts an empty JSON body with the token and Antigravity's user agent", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    expect(
+      await fetchAntigravityUsage(
+        "tok",
+        respond({ models: { "claude-a": quota(0.5) } }, 200, calls),
+      ),
+    ).toEqual([{ label: "Claude", percent: 50 }]);
+    expect(calls).toHaveLength(1);
+    const { url, init } = calls[0]!;
+    expect(url).toBe(ANTIGRAVITY_USAGE_URL);
+    expect(url).toBe("https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe("{}");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    const headers = new Headers(init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer tok");
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(headers.get("user-agent")).toBe(ANTIGRAVITY_USER_AGENT);
+    expect(ANTIGRAVITY_USER_AGENT).toBe(
+      "antigravity/hub/2.24.0 (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)",
+    );
+  });
+
+  test("a failed request throws with its status", async () => {
+    await expect(fetchAntigravityUsage("tok", respond({}, 403))).rejects.toThrow(
+      "Antigravity usage: HTTP 403",
+    );
   });
 });

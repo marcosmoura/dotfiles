@@ -131,20 +131,30 @@ no five-hour window, so its `5h` meter is left out.
 | `anthropic`    | Same endpoint when signed in with OAuth; with an API key, the per-minute rate limits (see below)       |
 | `opencode-go`  | The provider's own API key, `opencode.ai/zen/go/v1/usage` (OpenCode's own source): 5h, weekly, monthly |
 | `opencode`     | OpenCode's `experimental.usage.limits`: the Console budgets that cover the provider                    |
+| `google`       | `antigravity-*` models only: the Google OAuth token, Antigravity's `fetchAvailableModels` (see below)  |
 
 OpenCode Go is read by the server half with the Go API key, so it needs no
 Console sign-in. OpenCode's `experimental.usage.limits` returns Zen budgets
 only when its `opencode` integration is signed in to the OpenCode Console (the
 login carries the workspace ID); otherwise the line shows `sign in to Console`,
 and a Zen provider no budget covers shows `no budget`. Any other provider
-shows `n/a`, and a failed lookup shows `unavailable`.
+(including `google` with a native Gemini model) shows `n/a`, and a failed
+lookup shows `unavailable`.
+
+Antigravity models (`google/antigravity-*`, served by `opencode-antigravity-auth`)
+are read by the server half with the `google` integration's OAuth token from
+`daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels`, the source
+that plugin uses. Models are grouped into three pools, shown as `Claude`,
+`Gemini Pro` and `Gemini Flash`; each pool reports its most used model and that
+model's reset. Every Antigravity model shares one answer, kept apart from native
+Google models. Without an OAuth sign-in the line shows `Antigravity OAuth`.
 
 An Anthropic API key has no quota, only per-minute rate limits. The server
 half reads them from the `anthropic-ratelimit-*` headers of each Anthropic
 response and shows the latest as `req` (requests), `in` and `out` (input and
 output tokens); a window past its reset counts as empty. Until the first
 Anthropic request the line shows `no requests yet`. Any other provider
-connected with an API key shows `API key`.
+(including a native `google` model) connected with an API key shows `API key`.
 
 The Anthropic usage endpoint is undocumented and may change. Claude Code's
 login is read by the TUI itself, since it needs nothing from OpenCode.
@@ -153,7 +163,9 @@ the server half (`index.ts`), which exposes one RPC, `model-profiles.quota`;
 the TUI only receives percentages and reset times from it. The background
 service loads that server half once per process: after changing it, run
 `opencode service restart` (quitting the TUI does not restart the service).
-Until then the line shows `restart service` for `anthropic` and `opencode-go`.
+Until then, server-backed providers show `restart service`. If an older server
+half is still loaded, Antigravity shows `unavailable` until restart because its
+RPC schema does not accept `modelID` yet.
 The quota is refreshed when the provider changes, after each finished turn (at
 most every 15 seconds) and every minute. Anthropic rate-limits its usage
 endpoint for generic clients, so requests send Claude Code's User-Agent

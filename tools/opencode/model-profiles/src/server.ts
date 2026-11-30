@@ -6,8 +6,11 @@ import type { Plugin } from "@opencode/plugin";
 import {
   claudeCodeLogin,
   expireMeters,
+  fetchAnthropicMonthSpend,
   fetchAnthropicUsage,
+  fetchAntigravityUsage,
   fetchGoUsage,
+  isAntigravityModel,
   parseAnthropicRateLimits,
   type Fetch,
   type Meter,
@@ -132,8 +135,45 @@ export const claudeUsageCacheDeps: ClaudeUsageCacheDeps = {
   },
 };
 
-/** Resolve the quota of one provider from the credential it authenticates with. */
-export async function lookupQuota(providerID: string, deps: QuotaDeps): Promise<Quota> {
+/**
+ * An Anthropic Admin API key (`sk-ant-admin...`), kept in the login Keychain:
+ * `security add-generic-password -s anthropic-admin-key -a "$USER" -w`.
+ */
+const readAnthropicAdminKey = (): Promise<string | undefined> =>
+  new Promise((resolve) => {
+    execFile(
+      "/usr/bin/security",
+      ["find-generic-password", "-s", "anthropic-admin-key", "-w"],
+      { timeout: 5_000 },
+      (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined),
+    );
+  });
+/** The cost report lags by minutes; fetch it at most this often. */
+export const ANTHROPIC_SPEND_TTL = 5 * 60_000;
+
+let spendCache: { checkedAt: number; dollars: number } | undefined;
+
+/** This month's organization spend, or undefined when no Admin API key is set up. */
+export async function anthropicMonthSpend(): Promise<number | undefined> {
+  const now = Date.now();
+  if (spendCache && now - spendCache.checkedAt < ANTHROPIC_SPEND_TTL) return spendCache.dollars;
+  const key = await readAnthropicAdminKey();
+  if (!key) return undefined;
+  const dollars = await fetchAnthropicMonthSpend(key, (url, init) => fetch(url, init), now);
+  spendCache = { checkedAt: now, dollars };
+  return dollars;
+}
+
+/**
+ * Resolve the quota of one provider from the credential it authenticates with.
+ * `modelID` matters only where one provider serves several quota sources
+ * (`google` serves Antigravity models next to native Gemini ones).
+ */
+export async function lookupQuota(
+  providerID: string,
+  deps: QuotaDeps,
+  modelID?: string,
+): Promise<Quota> {
   try {
     if (providerID === "claude-agent") return await claudeAgentQuota(deps);
 
@@ -154,6 +194,11 @@ export async function lookupQuota(providerID: string, deps: QuotaDeps): Promise<
       if (!token) return { status: "unsupported" };
       return { status: "ok", meters: await fetchGoUsage(token, deps.fetch) };
     }
+    const antigravity =
+      providerID === "google" && modelID !== undefined && isAntigravityModel(modelID);
+    if (antigravity && credential.type !== "oauth") {
+      return { status: "unsupported", hint: "Antigravity OAuth" };
+    }
     if (credential.type !== "oauth") {
       if (integrationID !== "anthropic") return { status: "unsupported", hint: "API key" };
       const meters = deps.rateLimits(providerID);
@@ -166,6 +211,9 @@ export async function lookupQuota(providerID: string, deps: QuotaDeps): Promise<
 
     if (integrationID === "anthropic") {
       return { status: "ok", meters: await fetchAnthropicUsage(credential.access, deps.fetch) };
+    }
+    if (antigravity) {
+      return { status: "ok", meters: await fetchAntigravityUsage(credential.access, deps.fetch) };
     }
     return { status: "unsupported" };
   } catch (error) {
@@ -216,7 +264,10 @@ export const serverPlugin: Plugin.Plugin = {
     };
 
     const registration = await context.rpc.register(ModelProfilesRpc, {
-      quota: async (input) => lookupQuota((input as { providerID: string }).providerID, deps),
+      quota: async (input) => {
+        const { providerID, modelID } = input as { providerID: string; modelID?: string };
+        return lookupQuota(providerID, deps, modelID);
+      },
     });
     return async () => {
       await registration.dispose();
