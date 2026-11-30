@@ -1,6 +1,11 @@
 {
+  "artifactReviewPolicy": "agent-decides",
   "model": "Gemini 4 Neon (High)",
+  "notifications": true,
   "trustedWorkspaces": [
-    "/Users/marcosmoura/Projects/deck"
-  ]
+    "/Users/marcosmoura/Projects/deck",
+    "/Users/marcosmoura/Projects/agent-workflow",
+    "/Users/marcosmoura/Projects/budget"
+  ],
+  "verbosity": "high"
 }
