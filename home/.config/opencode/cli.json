@@ -21,7 +21,7 @@
     "image_preview": true,
     "new_location": "inherit",
     "permissions": "autoaccept",
-    "verbosity": "high",
+    "verbosity": "medium",
     "grouping": "auto",
     "tps": true
   },
