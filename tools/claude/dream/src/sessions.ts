@@ -1,9 +1,9 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
-import { MARK, projectDir } from "./config";
+import { MARK, projectDir } from './config';
 
-export type Role = "user" | "assistant" | "error";
+export type Role = 'user' | 'assistant' | 'error';
 
 export type Entry = { role: Role; text: string };
 
@@ -22,23 +22,23 @@ type Turn = { type?: unknown; isMeta?: unknown; message?: { content?: unknown } 
 
 /** The text of a message's content: a plain string, or the text of its blocks, one per line. */
 export function textOf(content: unknown): string {
-  if (typeof content === "string") {
+  if (typeof content === 'string') {
     return content;
   }
 
   if (!Array.isArray(content)) {
-    return "";
+    return '';
   }
 
   return blocks(content)
-    .map((block) => (typeof block.text === "string" ? block.text : ""))
+    .map((block) => (typeof block.text === 'string' ? block.text : ''))
     .filter(Boolean)
-    .join("\n");
+    .join('\n');
 }
 
 /** User and assistant text and failed tool calls of a Claude Code transcript, in order. */
 export function* readTranscript(path: string): Generator<Entry> {
-  for (const line of readFileSync(path, "utf8").split("\n")) {
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
     const turn = parse(line);
 
     // Meta turns are what Claude Code injects (skill bodies, caveats), not what anyone said.
@@ -48,23 +48,23 @@ export function* readTranscript(path: string): Generator<Entry> {
 
     const content = turn.message?.content;
 
-    if (turn.type === "user") {
+    if (turn.type === 'user') {
       const list = Array.isArray(content) ? blocks(content) : [];
 
       for (const block of list) {
-        if (block.type === "tool_result" && block.is_error === true) {
-          yield* entry("error", textOf(block.content));
+        if (block.type === 'tool_result' && block.is_error === true) {
+          yield* entry('error', textOf(block.content));
         }
       }
 
       const text =
-        typeof content === "string"
+        typeof content === 'string'
           ? content
-          : textOf(list.filter((block) => block.type === "text"));
+          : textOf(list.filter((block) => block.type === 'text'));
 
-      yield* entry("user", text);
-    } else if (turn.type === "assistant" && Array.isArray(content)) {
-      yield* entry("assistant", textOf(blocks(content).filter((block) => block.type === "text")));
+      yield* entry('user', text);
+    } else if (turn.type === 'assistant' && Array.isArray(content)) {
+      yield* entry('assistant', textOf(blocks(content).filter((block) => block.type === 'text')));
     }
   }
 }
@@ -83,7 +83,7 @@ export function listSessions(cwd: string, sinceMs: number, transcript?: string):
   const sessions: Session[] = [];
 
   for (const name of names) {
-    if (!name.endsWith(".jsonl")) {
+    if (!name.endsWith('.jsonl')) {
       continue;
     }
 
@@ -95,7 +95,7 @@ export function listSessions(cwd: string, sinceMs: number, transcript?: string):
     }
 
     const session = {
-      id: basename(name, ".jsonl"),
+      id: basename(name, '.jsonl'),
       mtimeMs: stat.mtimeMs,
       entries: () => readTranscript(path),
     };
@@ -113,7 +113,7 @@ export function exportDigests(sessions: Session[], dir: string): void {
   mkdirSync(dir, { recursive: true });
 
   for (const name of readdirSync(dir)) {
-    if (name.endsWith(".md")) {
+    if (name.endsWith('.md')) {
       rmSync(join(dir, name));
     }
   }
@@ -126,13 +126,13 @@ export function exportDigests(sessions: Session[], dir: string): void {
       lines.push(`${role.toUpperCase()}: ${text.trim().slice(0, CAP[role])}`);
     }
 
-    writeFileSync(join(dir, `${day}_${session.id.slice(0, 12)}.md`), `${lines.join("\n\n")}\n`);
+    writeFileSync(join(dir, `${day}_${session.id.slice(0, 12)}.md`), `${lines.join('\n\n')}\n`);
   }
 }
 
 function isDreamRun(session: Session): boolean {
   for (const { role, text } of session.entries()) {
-    if (role === "user") {
+    if (role === 'user') {
       return text.trimStart().startsWith(MARK);
     }
   }
@@ -147,14 +147,14 @@ function* entry(role: Role, text: string): Generator<Entry> {
 }
 
 function blocks(list: unknown[]): Block[] {
-  return list.filter((item): item is Block => typeof item === "object" && item !== null);
+  return list.filter((item): item is Block => typeof item === 'object' && item !== null);
 }
 
 function parse(line: string): Turn | null {
   try {
     const value: unknown = JSON.parse(line);
 
-    return typeof value === "object" && value !== null ? (value as Turn) : null;
+    return typeof value === 'object' && value !== null ? (value as Turn) : null;
   } catch {
     return null;
   }
@@ -162,7 +162,7 @@ function parse(line: string): Turn | null {
 
 function localDate(ms: number): string {
   const date = new Date(ms);
-  const pad = (n: number): string => String(n).padStart(2, "0");
+  const pad = (n: number): string => String(n).padStart(2, '0');
 
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

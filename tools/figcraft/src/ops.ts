@@ -1,10 +1,10 @@
-import { existsSync, statSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, statSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { branchTarget, copyRange, prepareCopy } from "./branch-copy";
-import { expandTree, UnknownName, type NameUse, type TreeNode } from "./build";
-import { byteLength, truncateToBytes } from "./bytes";
+import { branchTarget, copyRange, prepareCopy } from './branch-copy';
+import { expandTree, UnknownName, type NameUse, type TreeNode } from './build';
+import { byteLength, truncateToBytes } from './bytes';
 import {
   findComponent,
   findPage,
@@ -13,8 +13,8 @@ import {
   type Catalog,
   type CatalogComponent,
   type CatalogStore,
-} from "./catalog";
-import type { Command, Engine } from "./engine";
+} from './catalog';
+import type { Command, Engine } from './engine';
 import {
   anchors,
   collectOverrides,
@@ -22,11 +22,11 @@ import {
   planRestore,
   type Layer,
   type Override,
-} from "./overrides";
-import { fit, prune } from "./prune";
-import type { Project } from "./project";
-import type { Config } from "./settings";
-import { mergeVariableCommands, parseSnapshot, worthMerging } from "./variables";
+} from './overrides';
+import type { Project } from './project';
+import { fit, prune } from './prune';
+import type { Config } from './settings';
+import { mergeVariableCommands, parseSnapshot, worthMerging } from './variables';
 
 export type Context = {
   config: Config;
@@ -43,7 +43,7 @@ export class OpError extends Error {}
 // ---------------------------------------------------------------------------------------------
 
 export type FindInput = {
-  kind?: "layer" | "variable" | "style" | "component" | "page" | "collection";
+  kind?: 'layer' | 'variable' | 'style' | 'component' | 'page' | 'collection';
   name?: string;
   type?: string;
   text?: string;
@@ -55,10 +55,10 @@ export type FindInput = {
 };
 
 export async function find(ctx: Context, input: FindInput): Promise<string> {
-  const kind = input.kind ?? "layer";
+  const kind = input.kind ?? 'layer';
   const limit = clamp(input.limit ?? 20, 1, 200);
 
-  if (kind !== "layer") {
+  if (kind !== 'layer') {
     return findName(await ctx.catalog.get(), kind, input, limit);
   }
 
@@ -69,13 +69,19 @@ export async function find(ctx: Context, input: FindInput): Promise<string> {
   const roots = await searchRoots(ctx, input);
   const filter: Record<string, unknown> = { limit };
 
-  if (input.name) filter.name = input.name;
-  if (input.type) filter.type = input.type;
-  if (input.text) filter.text = input.text;
+  if (input.name) {
+    filter.name = input.name;
+  }
+  if (input.type) {
+    filter.type = input.type;
+  }
+  if (input.text) {
+    filter.text = input.text;
+  }
 
   const found = await must(
     ctx,
-    roots.map((root) => ({ command: "node.find", params: { ...filter, root } })),
+    roots.map((root) => ({ command: 'node.find', params: { ...filter, root } })),
   );
   const ids: number[] = [];
   let total = 0;
@@ -88,60 +94,60 @@ export async function find(ctx: Context, input: FindInput): Promise<string> {
   }
 
   if (ids.length === 0) {
-    return "no layers found";
+    return 'no layers found';
   }
 
   const shown = ids.slice(0, limit);
   const details = await must(
     ctx,
     shown.map((id) => ({
-      command: "node.get",
-      params: { id, fields: ["name", "type", "width", "height"] },
+      command: 'node.get',
+      params: { id, fields: ['name', 'type', 'width', 'height'] },
     })),
   );
   const lines = details.map((step) => {
     const node = (step.result ?? {}) as Record<string, unknown>;
 
-    return `${node.id}\t${node.type ?? ""}\t${size(node)}\t${node.name ?? ""}`;
+    return `${node.id}\t${node.type ?? ''}\t${size(node)}\t${node.name ?? ''}`;
   });
 
   if (total > shown.length) {
     lines.push(`… ${total - shown.length} more; narrow the search or raise "limit"`);
   }
 
-  return lines.join("\n");
+  return lines.join('\n');
 }
 
 function findName(catalog: Catalog, kind: string, input: FindInput, limit: number): string {
-  const wanted = (input.name ?? "").toLowerCase();
+  const wanted = (input.name ?? '').toLowerCase();
   const matches = (name: string): boolean => name.toLowerCase().includes(wanted);
   let rows: string[];
 
-  if (kind === "variable") {
+  if (kind === 'variable') {
     rows = catalog.variables
       .filter((entry) => matches(entry.name) && (!input.type || entry.type === input.type))
       .map(
         (entry) =>
           `${entry.name}\t${entry.type}\t${entry.collection}` +
-          (input.values ? `\t${variableValues(catalog, entry)}` : ""),
+          (input.values ? `\t${variableValues(catalog, entry)}` : ''),
       );
-  } else if (kind === "style") {
+  } else if (kind === 'style') {
     rows = catalog.styles
       .filter((entry) => matches(entry.name) && (!input.type || entry.type === input.type))
       .map((entry) => `${entry.name}\t${entry.type}`);
-  } else if (kind === "component") {
+  } else if (kind === 'component') {
     rows = catalog.components
       .filter((entry) => matches(entry.name))
-      .map((entry) => `${entry.id}\t${entry.name}${entry.set ? "\t(set)" : ""}`);
-  } else if (kind === "page") {
+      .map((entry) => `${entry.id}\t${entry.name}${entry.set ? '\t(set)' : ''}`);
+  } else if (kind === 'page') {
     // The index is the page's place in the document, which is what page.move takes.
     rows = catalog.pages
       .filter((entry) => matches(entry.name))
       .map((entry) => `${entry.id}\t${entry.name}\tindex ${entry.index}`);
-  } else if (kind === "collection") {
+  } else if (kind === 'collection') {
     rows = catalog.collections
       .filter((entry) => matches(entry.name))
-      .map((entry) => `${entry.name}\tmodes: ${entry.modes.join(", ")}`);
+      .map((entry) => `${entry.name}\tmodes: ${entry.modes.join(', ')}`);
   } else {
     throw new OpError(
       `unknown kind "${kind}". Use layer, variable, style, component, page or collection.`,
@@ -149,7 +155,7 @@ function findName(catalog: Catalog, kind: string, input: FindInput, limit: numbe
   }
 
   if (rows.length === 0) {
-    return `no ${kind} matches "${input.name ?? ""}"`;
+    return `no ${kind} matches "${input.name ?? ''}"`;
   }
 
   const shown = rows.slice(0, limit);
@@ -158,7 +164,7 @@ function findName(catalog: Catalog, kind: string, input: FindInput, limit: numbe
     shown.push(`… ${rows.length - shown.length} more; narrow "name" or raise "limit"`);
   }
 
-  return shown.join("\n");
+  return shown.join('\n');
 }
 
 async function searchRoots(ctx: Context, input: FindInput): Promise<number[]> {
@@ -177,17 +183,17 @@ async function searchRoots(ctx: Context, input: FindInput): Promise<number[]> {
 
 /** An id that arrived as a string of digits, as some clients send numbers, is still an id. */
 function asId<T>(value: T): T | number {
-  return typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
 }
 
 function pageId(catalog: Catalog, page: string | number): number {
-  if (typeof page === "number") {
+  if (typeof page === 'number') {
     return page;
   }
 
   const found = findPage(catalog, page);
 
-  if (!found && typeof asId(page) === "number") {
+  if (!found && typeof asId(page) === 'number') {
     return Number(page);
   }
 
@@ -229,7 +235,7 @@ const MAX_FOUND = 10_000;
 /** The most layers one deep read takes: a page's frames, never the whole file. */
 const MAX_DEEP_LAYERS = 50_000;
 
-const DEEP_FIELDS = ["name", "type", "absoluteBounds"];
+const DEEP_FIELDS = ['name', 'type', 'absoluteBounds'];
 
 export async function read(ctx: Context, input: ReadInput): Promise<unknown> {
   const ids = input.ids?.length ? input.ids : [await layerId(ctx, input)];
@@ -249,7 +255,7 @@ export async function read(ctx: Context, input: ReadInput): Promise<unknown> {
   const shape = input.fields?.length ? { fields: input.fields } : { outline: true };
   const steps = await must(
     ctx,
-    ids.map((id) => ({ command: "node.get", params: { id, ...shape } })),
+    ids.map((id) => ({ command: 'node.get', params: { id, ...shape } })),
   );
   const results = (await withNames(
     ctx,
@@ -265,7 +271,7 @@ export async function read(ctx: Context, input: ReadInput): Promise<unknown> {
     // The layer's own values come before its children's, which can be many.
     const { children, ...own } = prune(result, true) as Record<string, unknown>;
 
-    return fit("get_node", children === undefined ? own : { ...own, children }, budget).value;
+    return fit('get_node', children === undefined ? own : { ...own, children }, budget).value;
   });
 
   return input.ids?.length ? nodes : nodes[0];
@@ -288,7 +294,7 @@ async function withNames(ctx: Context, value: unknown): Promise<unknown> {
   );
 
   return JSON.parse(text, (_key, item: unknown) =>
-    typeof item === "string" ? (names.get(item) ?? item) : item,
+    typeof item === 'string' ? (names.get(item) ?? item) : item,
   );
 }
 
@@ -306,7 +312,7 @@ async function readDeep(ctx: Context, roots: number[], fields: string[]): Promis
     }
   }
 
-  const directory = join(ctx.config.tempDir, "reads");
+  const directory = join(ctx.config.tempDir, 'reads');
   const path = join(directory, `${roots[0]}-${Date.now()}.json`);
 
   await mkdir(directory, { recursive: true });
@@ -324,23 +330,23 @@ async function readDeep(ctx: Context, roots: number[], fields: string[]): Promis
 }
 
 const TREE_FIELDS = [
-  "name",
-  "type",
-  "visible",
-  "width",
-  "height",
-  "layout",
-  "sizing",
-  "boundVariables",
-  "styles",
-  "characters",
-  "mainComponent",
-  "mainComponentName",
-  "componentProperties",
-  "clip",
+  'name',
+  'type',
+  'visible',
+  'width',
+  'height',
+  'layout',
+  'sizing',
+  'boundVariables',
+  'styles',
+  'characters',
+  'mainComponent',
+  'mainComponentName',
+  'componentProperties',
+  'clip',
 ];
 
-const PADDING_SIDES = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"];
+const PADDING_SIDES = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'];
 
 /** What a copy of the layer needs, on one line, in the words `build` takes. */
 function treeLine(layer: Record<string, unknown>, glyph?: string): string {
@@ -351,51 +357,60 @@ function treeLine(layer: Record<string, unknown>, glyph?: string): string {
 
     delete bound[key];
 
-    return typeof name === "string" ? name : undefined;
+    return typeof name === 'string' ? name : undefined;
   };
   const sizing = (layer.sizing ?? {}) as { horizontal?: string; vertical?: string };
-  const size = (axis: "width" | "height", mode?: string): string =>
-    mode === "fill" || mode === "hug" ? mode : (take(axis) ?? String(layer[axis]));
+  const size = (axis: 'width' | 'height', mode?: string): string =>
+    mode === 'fill' || mode === 'hug' ? mode : (take(axis) ?? String(layer[axis]));
   const parts = [`${layer.id} ${JSON.stringify(layer.name)} ${layer.type}`];
 
   if (layer.visible === false) {
-    parts.push("hidden");
+    parts.push('hidden');
   }
 
   parts.push(
-    `w=${size("width", sizing.horizontal)} h=${size("height", sizing.vertical)}`,
+    `w=${size('width', sizing.horizontal)} h=${size('height', sizing.vertical)}`,
     `${layer.width}x${layer.height}`,
   );
 
   const layout = (layer.layout ?? {}) as Record<string, unknown>;
 
-  if (typeof layout.mode === "string" && layout.mode !== "none") {
-    const grid = layout.mode === "grid";
+  if (typeof layout.mode === 'string' && layout.mode !== 'none') {
+    const grid = layout.mode === 'grid';
 
     parts.push(`layout=${layout.mode}`);
 
-    if (layout.wrap === true) parts.push("wrap");
-    if (typeof layout.mainAlign === "string" && layout.mainAlign !== "min")
+    if (layout.wrap === true) {
+      parts.push('wrap');
+    }
+    if (typeof layout.mainAlign === 'string' && layout.mainAlign !== 'min') {
       parts.push(`align=${layout.mainAlign}`);
-    if (typeof layout.crossAlign === "string" && layout.crossAlign !== "min")
+    }
+    if (typeof layout.crossAlign === 'string' && layout.crossAlign !== 'min') {
       parts.push(`cross=${layout.crossAlign}`);
+    }
 
-    const gap = take("gap") ?? (layout.gap ? String(layout.gap) : undefined);
-    const crossGap = take("crossGap") ?? (layout.crossGap ? String(layout.crossGap) : undefined);
+    const gap = take('gap') ?? (layout.gap ? String(layout.gap) : undefined);
+    const crossGap = take('crossGap') ?? (layout.crossGap ? String(layout.crossGap) : undefined);
 
-    if (gap) parts.push(`gap=${gap}`);
-    if (crossGap && (grid || layout.wrap === true)) parts.push(`crossGap=${crossGap}`);
+    if (gap) {
+      parts.push(`gap=${gap}`);
+    }
+    if (crossGap && (grid || layout.wrap === true)) {
+      parts.push(`crossGap=${crossGap}`);
+    }
 
     const raw = Array.isArray(layout.padding) ? (layout.padding as number[]) : [];
-    const vertical = take("paddingVertical");
-    const horizontal = take("paddingHorizontal");
+    const vertical = take('paddingVertical');
+    const horizontal = take('paddingHorizontal');
     const pad = PADDING_SIDES.map(
       (side, index) =>
         take(side) ?? (index % 2 === 0 ? vertical : horizontal) ?? String(raw[index] ?? 0),
     );
 
-    if (pad.some((value) => value !== "0" && value !== "space/0"))
-      parts.push(`pad=[${pad.join(",")}]`);
+    if (pad.some((value) => value !== '0' && value !== 'space/0')) {
+      parts.push(`pad=[${pad.join(',')}]`);
+    }
 
     if (grid) {
       parts.push(
@@ -405,39 +420,46 @@ function treeLine(layer: Record<string, unknown>, glyph?: string): string {
       );
     }
 
-    if (layout.strokesIncluded === false) parts.push("strokesIncluded=false");
+    if (layout.strokesIncluded === false) {
+      parts.push('strokesIncluded=false');
+    }
   }
 
   // Frames clip unless told otherwise, so only the exception is said.
-  if (layer.clip === false && (layer.type === "FRAME" || layer.type === "COMPONENT"))
-    parts.push("clip=false");
+  if (layer.clip === false && (layer.type === 'FRAME' || layer.type === 'COMPONENT')) {
+    parts.push('clip=false');
+  }
 
   for (const [key, word] of [
-    ["cornerRadius", "radius"],
-    ["fill", "fill"],
-    ["stroke", "stroke"],
+    ['cornerRadius', 'radius'],
+    ['fill', 'fill'],
+    ['stroke', 'stroke'],
   ] as const) {
     const name = take(key);
 
-    if (name) parts.push(`${word}=${name}`);
+    if (name) {
+      parts.push(`${word}=${name}`);
+    }
   }
 
-  const rest = Object.entries(bound).filter(([, name]) => typeof name === "string");
+  const rest = Object.entries(bound).filter(([, name]) => typeof name === 'string');
 
   if (rest.length > 0) {
-    parts.push(`bind={${rest.map(([key, name]) => `${key}:${name}`).join(",")}}`);
+    parts.push(`bind={${rest.map(([key, name]) => `${key}:${name}`).join(',')}}`);
   }
 
   const style = (layer.styles as { text?: string } | undefined)?.text;
 
-  if (style) parts.push(`style=${style}`);
+  if (style) {
+    parts.push(`style=${style}`);
+  }
 
-  if (typeof layer.characters === "string") {
+  if (typeof layer.characters === 'string') {
     parts.push(`text=${JSON.stringify(truncateToBytes(layer.characters, 48))}`);
   }
 
-  if (layer.type === "INSTANCE") {
-    parts.push(`instance=${layer.mainComponent} ${JSON.stringify(layer.mainComponentName ?? "")}`);
+  if (layer.type === 'INSTANCE') {
+    parts.push(`instance=${layer.mainComponent} ${JSON.stringify(layer.mainComponentName ?? '')}`);
 
     const properties = (layer.componentProperties ?? {}) as Record<string, unknown>;
 
@@ -446,10 +468,12 @@ function treeLine(layer: Record<string, unknown>, glyph?: string): string {
     }
 
     // An icon's colour is the stroke of the glyph inside it.
-    if (glyph) parts.push(`glyph=${glyph}`);
+    if (glyph) {
+      parts.push(`glyph=${glyph}`);
+    }
   }
 
-  return parts.join(" ");
+  return parts.join(' ');
 }
 
 /**
@@ -470,11 +494,11 @@ async function readTree(ctx: Context, roots: number[]): Promise<string> {
 
     const glyph = layer.children
       .map((child) => byId.get(child))
-      .find((child) => child?.name === "Glyph")?.boundVariables as { stroke?: string } | undefined;
+      .find((child) => child?.name === 'Glyph')?.boundVariables as { stroke?: string } | undefined;
 
-    lines.push(`${"  ".repeat(depth)}${treeLine(layer, glyph?.stroke)}`);
+    lines.push(`${'  '.repeat(depth)}${treeLine(layer, glyph?.stroke)}`);
 
-    if (layer.type !== "INSTANCE") {
+    if (layer.type !== 'INSTANCE') {
       for (const child of layer.children) {
         walk(child, depth + 1);
       }
@@ -499,7 +523,7 @@ async function readTree(ctx: Context, roots: number[]): Promise<string> {
     shown.push(line);
   }
 
-  return shown.join("\n");
+  return shown.join('\n');
 }
 
 /**
@@ -512,21 +536,21 @@ async function readOverrides(ctx: Context, roots: number[]): Promise<string> {
     new Map(layers.map((layer) => [layer.id, layer])),
     roots,
   );
-  const directory = join(ctx.config.tempDir, "overrides");
+  const directory = join(ctx.config.tempDir, 'overrides');
   const path = join(directory, `${roots[0]}-${Date.now()}.json`);
 
   await mkdir(directory, { recursive: true });
   // One override per line, so two files can be compared.
-  await Bun.write(path, `[\n${entries.map((entry) => JSON.stringify(entry)).join(",\n")}\n]\n`);
+  await Bun.write(path, `[\n${entries.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`);
 
   const instances = new Set(entries.map((entry) => entry.instance)).size;
   const left = Object.entries(skipped)
     .map(([kind, count]) => `${kind} ${count}`)
-    .join(", ");
+    .join(', ');
 
   return (
     `${path}\t${entries.length} overrides in ${instances} instances` +
-    (left ? `\tnot saved: ${left}` : "")
+    (left ? `\tnot saved: ${left}` : '')
   );
 }
 
@@ -538,8 +562,8 @@ async function subtree(ctx: Context, roots: number[], fields: string[]): Promise
   const steps = await must(
     ctx,
     ids.map((id) => ({
-      command: "node.get",
-      params: { id, fields: [...new Set([...fields, "children"])] },
+      command: 'node.get',
+      params: { id, fields: [...new Set([...fields, 'children'])] },
     })),
   );
 
@@ -561,7 +585,7 @@ async function subtree(ctx: Context, roots: number[], fields: string[]): Promise
 async function idsInside(ctx: Context, roots: number[]): Promise<number[]> {
   const found = await must(
     ctx,
-    roots.map((root) => ({ command: "node.find", params: { root, limit: MAX_FOUND } })),
+    roots.map((root) => ({ command: 'node.find', params: { root, limit: MAX_FOUND } })),
   );
   const ids: number[] = [];
   const large: number[] = [];
@@ -587,7 +611,7 @@ async function idsInside(ctx: Context, roots: number[]): Promise<number[]> {
   if (large.length > 0) {
     const parents = await must(
       ctx,
-      large.map((id) => ({ command: "node.get", params: { id, fields: ["children"] } })),
+      large.map((id) => ({ command: 'node.get', params: { id, fields: ['children'] } })),
     );
     const children = parents
       .flatMap((step) => ((step.result ?? {}) as { children?: { id: number }[] }).children ?? [])
@@ -615,7 +639,7 @@ async function layerId(
   const roots = await searchRoots(ctx, { page: input.page });
   const found = await must(
     ctx,
-    roots.map((root) => ({ command: "node.find", params: { name: input.name, root, limit: 50 } })),
+    roots.map((root) => ({ command: 'node.find', params: { name: input.name, root, limit: 50 } })),
   );
   const ids = found.flatMap((step) => ((step.result ?? {}) as { ids?: number[] }).ids ?? []);
 
@@ -632,7 +656,7 @@ async function layerId(
     ctx,
     ids
       .slice(0, 50)
-      .map((id) => ({ command: "node.get", params: { id, fields: ["name", "type"] } })),
+      .map((id) => ({ command: 'node.get', params: { id, fields: ['name', 'type'] } })),
   );
   const nodes = details.map((step) => (step.result ?? {}) as { id: number; name?: string });
   const exact = nodes.filter((node) => node.name === input.name);
@@ -644,7 +668,7 @@ async function layerId(
   const listed = (exact.length ? exact : nodes)
     .slice(0, 8)
     .map((node) => `${node.id} "${node.name}"`)
-    .join(", ");
+    .join(', ');
 
   throw new OpError(`"${input.name}" matches several layers: ${listed}. Use an id.`);
 }
@@ -675,7 +699,7 @@ export async function build(ctx: Context, input: BuildInput): Promise<unknown> {
   const catalog = needsCatalog ? await ctx.catalog.get() : null;
   const given = asId(input.parent);
   const parent =
-    typeof given === "string" ? await layerId(ctx, { name: given, page: input.page }) : given;
+    typeof given === 'string' ? await layerId(ctx, { name: given, page: input.page }) : given;
   let expansion;
 
   try {
@@ -694,14 +718,14 @@ export async function build(ctx: Context, input: BuildInput): Promise<unknown> {
 
   const prefix: Command[] =
     parent === undefined && input.page !== undefined && catalog
-      ? [{ command: "page.select", params: { id: pageId(catalog, input.page) } }]
+      ? [{ command: 'page.select', params: { id: pageId(catalog, input.page) } }]
       : [];
   const result = await ctx.engine.run([...prefix, ...expansion.commands], { write: true });
 
   if (!result.ok) {
     const index = result.failedStep === null ? null : result.failedStep - prefix.length;
     const uses = index === null ? [] : (expansion.uses.get(index) ?? []);
-    let hint = "";
+    let hint = '';
 
     if (uses.length > 0) {
       const names = await ctx.catalog.get();
@@ -711,17 +735,17 @@ export async function build(ctx: Context, input: BuildInput): Promise<unknown> {
           const close = namesFor(names, use);
 
           return close.length === 0 || close.includes(use.name)
-            ? ""
+            ? ''
             : ` For "${use.name}":${didYouMean(close)}`;
         })
-        .join("");
+        .join('');
     }
 
     throw new OpError(`nothing was changed. ${result.error}${hint}`);
   }
 
   // Layers leave the known names as they were; a new component or set adds one.
-  if (expansion.commands.some((entry) => entry.command.startsWith("component."))) {
+  if (expansion.commands.some((entry) => entry.command.startsWith('component.'))) {
     ctx.catalog.invalidate();
   } else {
     await ctx.catalog.carry();
@@ -754,8 +778,8 @@ function usesComponentNames(tree: TreeNode | TreeNode[]): boolean {
   return nodes.some(
     (node) =>
       node &&
-      typeof node === "object" &&
-      (typeof node.instance === "string" || usesComponentNames(node.children ?? [])),
+      typeof node === 'object' &&
+      (typeof node.instance === 'string' || usesComponentNames(node.children ?? [])),
   );
 }
 
@@ -766,17 +790,17 @@ function namesFor(catalog: Catalog, use: NameUse): string[] {
   return names.includes(use.name) ? [use.name] : suggest(names, use.name);
 }
 
-function namesOfKind(catalog: Catalog, kind: NameUse["kind"]): string[] {
-  if (kind === "variable") {
+function namesOfKind(catalog: Catalog, kind: NameUse['kind']): string[] {
+  if (kind === 'variable') {
     return catalog.variables.map((entry) => entry.name);
   }
 
-  if (kind === "style") {
+  if (kind === 'style') {
     return catalog.styles.map((entry) => entry.name);
   }
 
   // Variants ("State=Hover") are not what a tree refers to.
-  return catalog.components.filter((entry) => !entry.name.includes("=")).map((entry) => entry.name);
+  return catalog.components.filter((entry) => !entry.name.includes('=')).map((entry) => entry.name);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -825,7 +849,7 @@ export async function run(ctx: Context, input: RunInput): Promise<unknown> {
     if (input.commands?.length) {
       throw new OpError(
         'give "commands" or "overrides", not both: overrides are matched to the layers as they ' +
-          "are before the call. Change the layers first, then put the overrides back.",
+          'are before the call. Change the layers first, then put the overrides back.',
       );
     }
 
@@ -863,13 +887,13 @@ export async function run(ctx: Context, input: RunInput): Promise<unknown> {
 
   return foldSteps(
     merged.stepOf.map((index, original) => {
-      const step = result.steps[index] ?? { command: "" };
+      const step = result.steps[index] ?? { command: '' };
       const pruned = prune(step.result);
       // A selector's result says how many layers it reached, so nothing has to be read back.
       const value =
         matched[original] === undefined
           ? pruned
-          : { ...(pruned && typeof pruned === "object" ? pruned : {}), matched: matched[original] };
+          : { ...(pruned && typeof pruned === 'object' ? pruned : {}), matched: matched[original] };
       const bytes = byteLength(JSON.stringify(value ?? null));
 
       if (bytes <= MAX_STEP_BYTES) {
@@ -899,14 +923,14 @@ export function foldSteps(results: unknown[]): unknown[] {
   }
 
   const folded: unknown[] = [];
-  let previous = "";
+  let previous = '';
   let count = 0;
   const close = (): void => {
     if (count > 1) {
       const last = folded.pop();
 
       folded.push(
-        last && typeof last === "object"
+        last && typeof last === 'object'
           ? { ...last, steps: count }
           : { result: last, steps: count },
       );
@@ -943,31 +967,31 @@ async function restoreOverrides(ctx: Context, input: string | Override[]): Promi
   let entries: unknown;
 
   try {
-    entries = typeof input === "string" ? JSON.parse(await Bun.file(input).text()) : input;
+    entries = typeof input === 'string' ? JSON.parse(await Bun.file(input).text()) : input;
   } catch (error) {
     throw new OpError(`nothing was changed. Could not read ${input}: ${(error as Error).message}`);
   }
 
   // A read that found nothing to save: putting it back changes nothing.
-  if (typeof input === "string" && Array.isArray(entries) && entries.length === 0) {
+  if (typeof input === 'string' && Array.isArray(entries) && entries.length === 0) {
     return { set: 0, unchanged: 0 };
   }
 
   if (!Array.isArray(entries) || entries.length === 0) {
     throw new OpError(
       'nothing was changed. "overrides" is a file from read with overrides, or a non-empty list ' +
-        "of {instance, layer, type?, index?, characters?, fill?, width?, height?}.",
+        'of {instance, layer, type?, index?, characters?, fill?, width?, height?}.',
     );
   }
 
   // Each override is looked for inside the first of its instances that still exists.
   const around = (entries as Override[]).map((entry) =>
-    entry && typeof entry.instance === "number" ? anchors(entry).map(([id]) => id) : [],
+    entry && typeof entry.instance === 'number' ? anchors(entry).map(([id]) => id) : [],
   );
   const instances = [...new Set(around.flat())];
   const found = await must(
     ctx,
-    instances.map((id) => ({ command: "node.get", params: { id, fields: ["type"] } })),
+    instances.map((id) => ({ command: 'node.get', params: { id, fields: ['type'] } })),
   );
   const present = new Set(instances.filter((_, index) => found[index]?.result));
   const chosen = new Set(around.flatMap((ids) => ids.find((id) => present.has(id)) ?? []));
@@ -1004,9 +1028,9 @@ async function restoreOverrides(ctx: Context, input: string | Override[]): Promi
  */
 async function resolveInside(
   ctx: Context,
-  commands: NonNullable<RunInput["commands"]>,
+  commands: NonNullable<RunInput['commands']>,
   catalog: Catalog | null,
-): Promise<NonNullable<RunInput["commands"]>> {
+): Promise<NonNullable<RunInput['commands']>> {
   const pending: { command: number; roots: number[]; path: string[] }[] = [];
 
   for (const [index, entry] of commands.entries()) {
@@ -1023,7 +1047,7 @@ async function resolveInside(
 
     const path = Array.isArray(where.inside) ? where.inside : [where.inside];
 
-    if (path.length === 0 || path.some((name) => typeof name !== "string" || name === "")) {
+    if (path.length === 0 || path.some((name) => typeof name !== 'string' || name === '')) {
       throw new OpError(`${label(index, entry)}: "inside" is a layer name or a list of names.`);
     }
 
@@ -1060,7 +1084,7 @@ async function resolveInside(
     const found = await must(
       ctx,
       list.map(({ root, name }) => ({
-        command: "node.find",
+        command: 'node.find',
         params: { root, name, limit: MAX_FOUND },
       })),
     );
@@ -1068,7 +1092,7 @@ async function resolveInside(
     const all = [...new Set(candidates.flat())];
     const read = await must(
       ctx,
-      all.map((id) => ({ command: "node.get", params: { id, fields: ["name"] } })),
+      all.map((id) => ({ command: 'node.get', params: { id, fields: ['name'] } })),
     );
     const nameOf = new Map(
       all.map((id, index) => [id, ((read[index]?.result ?? {}) as { name?: string }).name]),
@@ -1087,7 +1111,7 @@ async function resolveInside(
         const ids = exact.get(`${root}\n${name}`) ?? [];
 
         if (ids.length !== 1) {
-          const listed = ids.length > 0 ? ` (${ids.slice(0, 8).join(", ")})` : "";
+          const listed = ids.length > 0 ? ` (${ids.slice(0, 8).join(', ')})` : '';
 
           throw new OpError(
             `${label(each.command, commands[each.command] as Command)}: "inside" needs one layer ` +
@@ -1121,7 +1145,7 @@ async function resolveInside(
  */
 async function resolveWhere(
   ctx: Context,
-  given: NonNullable<RunInput["commands"]>,
+  given: NonNullable<RunInput['commands']>,
 ): Promise<{ commands: Command[]; matched: (number | undefined)[] }> {
   const needsCatalog = given.some(
     (entry) =>
@@ -1167,16 +1191,24 @@ async function resolveWhere(
     for (const each of roots) {
       const params: Record<string, unknown> = { root: each, limit: MAX_FOUND };
 
-      if (name) params.name = name;
-      if (text) params.text = text;
+      if (name) {
+        params.name = name;
+      }
+      if (text) {
+        params.text = text;
+      }
 
       if (known) {
         // FigCraft's own `component` filter matches the variant's name, never the set's, so the
         // instances are found here and kept by their main component below.
-        params.type = type ?? "INSTANCE";
+        params.type = type ?? 'INSTANCE';
       } else {
-        if (type) params.type = type;
-        if (component) params.component = component;
+        if (type) {
+          params.type = type;
+        }
+        if (component) {
+          params.component = component;
+        }
       }
 
       searches.push({ command: index, params });
@@ -1191,8 +1223,8 @@ async function resolveWhere(
     ...new Set([...wanted.values()].filter((entry) => entry.set).map((entry) => entry.id)),
   ];
   const found = await must(ctx, [
-    ...searches.map((search) => ({ command: "node.find", params: search.params })),
-    ...sets.map((id) => ({ command: "node.get", params: { id, fields: ["children"] } })),
+    ...searches.map((search) => ({ command: 'node.find', params: search.params })),
+    ...sets.map((id) => ({ command: 'node.get', params: { id, fields: ['children'] } })),
   ]);
   const matches = new Map<number, number[]>();
   const variants = new Map<number, number[]>();
@@ -1229,8 +1261,8 @@ async function resolveWhere(
     const read = await must(
       ctx,
       checked.map((id) => ({
-        command: "node.get",
-        params: { id, fields: ["name", "mainComponent"] },
+        command: 'node.get',
+        params: { id, fields: ['name', 'mainComponent'] },
       })),
     );
 
@@ -1254,7 +1286,7 @@ async function resolveWhere(
       const component = findComponent(catalog as Catalog, name);
 
       if (!component) {
-        const close = namesFor(catalog as Catalog, { kind: "component", name });
+        const close = namesFor(catalog as Catalog, { kind: 'component', name });
 
         throw new OpError(
           `${label(index, entry)}: no component named "${name}".${didYouMean(close)}`,
@@ -1292,7 +1324,7 @@ async function resolveWhere(
     // A name can repeat inside a layer, hidden layers included, and a change must not reach the
     // others unnoticed: the caller says how many layers it means.
     if (where.expect !== undefined && ids.length !== where.expect) {
-      const listed = `${ids.slice(0, 8).join(", ")}${ids.length > 8 ? ", …" : ""}`;
+      const listed = `${ids.slice(0, 8).join(', ')}${ids.length > 8 ? ', …' : ''}`;
 
       throw new OpError(
         `${label(index, entry)}: "where" matched ${ids.length} layers (${listed}), not the ` +
@@ -1325,22 +1357,22 @@ async function resolveWhere(
  * The parameter a command names its one layer with, when its parameters are a list of keys that
  * has `layer` or `id` and no `ids`. A command described in prose (`node.set`) keeps `ids`.
  */
-export function singleTarget(signature: string | undefined): "layer" | "id" | null {
-  if (!signature?.startsWith("{")) {
+export function singleTarget(signature: string | undefined): 'layer' | 'id' | null {
+  if (!signature?.startsWith('{')) {
     return null;
   }
 
   const has = (key: string): boolean => new RegExp(`(^\\{|, )${key}\\??[,} (:]`).test(signature);
 
-  if (has("ids")) {
+  if (has('ids')) {
     return null;
   }
 
-  return has("layer") ? "layer" : has("id") ? "id" : null;
+  return has('layer') ? 'layer' : has('id') ? 'id' : null;
 }
 
 function usesComponentName(entry: Command): boolean {
-  return entry.command.startsWith("instance.") && typeof entry.params?.component === "string";
+  return entry.command.startsWith('instance.') && typeof entry.params?.component === 'string';
 }
 
 /** Names a command in an error: a call often holds several of the same kind. */
@@ -1356,12 +1388,12 @@ async function mergeVariables(ctx: Context, commands: Command[]) {
     return asWritten;
   }
 
-  const exported = await ctx.engine.run([{ command: "variable.export", params: {} }], {
+  const exported = await ctx.engine.run([{ command: 'variable.export', params: {} }], {
     write: false,
   });
   const text = exported.ok
     ? (exported.steps[0]?.result as { text?: string } | undefined)?.text
-    : "";
+    : '';
   const snapshot = text ? parseSnapshot(text) : null;
 
   return snapshot ? mergeVariableCommands(commands, snapshot) : asWritten;
@@ -1385,14 +1417,14 @@ export async function shot(ctx: Context, input: ShotInput): Promise<string> {
   const ids = input.ids?.length ? input.ids : [await layerId(ctx, input)];
   // Not saved: the export runs in the same step as the mode change, and the step is dropped.
   const modes = Object.entries(input.mode ?? {}).map(([collection, mode]) => ({
-    command: "variable.setMode",
+    command: 'variable.setMode',
     params: { ids, collection, mode },
   }));
   const sizes = await must(
     ctx,
-    ids.map((id) => ({ command: "node.get", params: { id, fields: ["name", "width", "height"] } })),
+    ids.map((id) => ({ command: 'node.get', params: { id, fields: ['name', 'width', 'height'] } })),
   );
-  const directory = join(ctx.config.tempDir, "shots");
+  const directory = join(ctx.config.tempDir, 'shots');
 
   await mkdir(directory, { recursive: true });
 
@@ -1404,10 +1436,10 @@ export async function shot(ctx: Context, input: ShotInput): Promise<string> {
     const scale = Math.min(input.scale ?? (longest < 400 ? 2 : 1), limit);
 
     return {
-      command: "file.export",
+      command: 'file.export',
       params: {
         ids: [ids[index]],
-        format: "png",
+        format: 'png',
         scale: Math.max(0.05, Math.round(scale * 100) / 100),
         path: join(directory, `${ids[index]}-${stamp}.png`),
       },
@@ -1418,8 +1450,8 @@ export async function shot(ctx: Context, input: ShotInput): Promise<string> {
     ...modes,
     ...exports,
     ...ids.map((id) => ({
-      command: "node.get",
-      params: { id, fields: ["name", "width", "height"] },
+      command: 'node.get',
+      params: { id, fields: ['name', 'width', 'height'] },
     })),
   ]);
 
@@ -1431,9 +1463,9 @@ export async function shot(ctx: Context, input: ShotInput): Promise<string> {
         unknown
       >;
 
-      return `${result.path}\t${size(node)} @${exports[index]?.params.scale}x\t${node.name ?? ""}`;
+      return `${result.path}\t${size(node)} @${exports[index]?.params.scale}x\t${node.name ?? ''}`;
     })
-    .join("\n");
+    .join('\n');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1445,7 +1477,7 @@ export type CommandInfo = { id: string; label: string; mutating: boolean; params
 const MAX_PARAM_BYTES = 1_500;
 
 export async function help(ctx: Context, input: { query?: string }): Promise<string> {
-  const query = (input.query ?? "").trim().toLowerCase();
+  const query = (input.query ?? '').trim().toLowerCase();
 
   if (!query) {
     throw new OpError(
@@ -1473,9 +1505,9 @@ export async function help(ctx: Context, input: { query?: string }): Promise<str
       lines.push(`… ${matches.length - 60} more`);
     }
 
-    lines.push("Ask again with one command id for its parameters.");
+    lines.push('Ask again with one command id for its parameters.');
 
-    return lines.join("\n");
+    return lines.join('\n');
   }
 
   return matches
@@ -1486,9 +1518,9 @@ export async function help(ctx: Context, input: { query?: string }): Promise<str
           ? `${entry.params.slice(0, MAX_PARAM_BYTES)}…`
           : entry.params;
 
-      return `${entry.id}${entry.mutating ? " (changes the document)" : ""}: ${entry.label}\n  ${params}`;
+      return `${entry.id}${entry.mutating ? ' (changes the document)' : ''}: ${entry.label}\n  ${params}`;
     })
-    .join("\n");
+    .join('\n');
 }
 
 let commandCache: CommandInfo[] | null = null;
@@ -1498,7 +1530,7 @@ export async function loadCommands(config: Config): Promise<CommandInfo[]> {
     return commandCache;
   }
 
-  let key = "unknown";
+  let key = 'unknown';
 
   try {
     const stat = statSync(config.figcraftBin);
@@ -1514,12 +1546,12 @@ export async function loadCommands(config: Config): Promise<CommandInfo[]> {
   if (existsSync(path)) {
     text = await Bun.file(path).text();
   } else {
-    const child = Bun.spawn([config.figcraftBin, "commands"], { stdout: "pipe", stderr: "ignore" });
+    const child = Bun.spawn([config.figcraftBin, 'commands'], { stdout: 'pipe', stderr: 'ignore' });
 
     text = await new Response(child.stdout).text();
 
     if ((await child.exited) !== 0 || !text.trim()) {
-      throw new OpError("could not list FigCraft commands; is figcraft-cli on PATH?");
+      throw new OpError('could not list FigCraft commands; is figcraft-cli on PATH?');
     }
 
     await mkdir(config.tempDir, { recursive: true });
@@ -1535,15 +1567,15 @@ export async function loadCommands(config: Config): Promise<CommandInfo[]> {
 export function parseCommands(text: string): CommandInfo[] {
   const commands: CommandInfo[] = [];
 
-  for (const line of text.split("\n")) {
+  for (const line of text.split('\n')) {
     const header = /^([A-Za-z][\w.]*)(\*)?\s{2,}(.*)$/.exec(line);
 
     if (header) {
       commands.push({
         id: header[1] as string,
-        mutating: header[2] === "*",
+        mutating: header[2] === '*',
         label: (header[3] as string).trim(),
-        params: "",
+        params: '',
       });
     } else if (/^\s+\S/.test(line) && commands.length > 0) {
       const last = commands[commands.length - 1] as CommandInfo;
@@ -1572,7 +1604,7 @@ export type UseResult = {
   checkout: string;
   file: string;
   branch: string | null;
-  copy: "main" | "branch";
+  copy: 'main' | 'branch';
   client?: number | null;
   prepared?: boolean;
 };
@@ -1638,13 +1670,13 @@ async function must(ctx: Context, commands: Command[]) {
 
 function size(node: Record<string, unknown>): string {
   const round = (value: unknown): string =>
-    typeof value === "number" ? String(Math.round(value * 10) / 10) : "?";
+    typeof value === 'number' ? String(Math.round(value * 10) / 10) : '?';
 
   return `${round(node.width)}×${round(node.height)}`;
 }
 
 function didYouMean(names: string[]): string {
-  return names.length ? ` Did you mean: ${names.join(", ")}?` : "";
+  return names.length ? ` Did you mean: ${names.join(', ')}?` : '';
 }
 
 function clamp(value: number, min: number, max: number): number {

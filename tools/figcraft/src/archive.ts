@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
-import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { randomUUID } from 'node:crypto';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 /** Zip methods FigCraft writes: `document.json` and the other JSON entries deflated, the rest stored. */
-export type Method = "stored" | "deflate";
+export type Method = 'stored' | 'deflate';
 
 /** One entry of an archive that was read. `raw` holds the bytes as stored in the zip. */
 export type ArchiveEntry = {
@@ -48,7 +48,7 @@ const EXTERNAL_ATTRIBUTES = 0x81a40000;
 export class ArchiveError extends Error {
   constructor(path: string, reason: string) {
     super(`${path}: ${reason}`);
-    this.name = "ArchiveError";
+    this.name = 'ArchiveError';
   }
 }
 
@@ -65,11 +65,11 @@ export function parseArchive(path: string, bytes: Uint8Array): Archive {
   const end = findEnd(view);
 
   if (end < 0) {
-    fail("not a zip archive, or truncated (no end of central directory)");
+    fail('not a zip archive, or truncated (no end of central directory)');
   }
 
   if (end >= 20 && view.getUint32(end - 20, true) === ZIP64_LOCATOR_SIGNATURE) {
-    fail("ZIP64 archives are not supported");
+    fail('ZIP64 archives are not supported');
   }
 
   const disk = view.getUint16(end + 4, true);
@@ -79,15 +79,15 @@ export function parseArchive(path: string, bytes: Uint8Array): Archive {
   const centralOffset = view.getUint32(end + 16, true);
 
   if (centralSize === LIMIT || centralOffset === LIMIT) {
-    fail("ZIP64 archives are not supported");
+    fail('ZIP64 archives are not supported');
   }
 
   if (disk !== 0 || centralDisk !== 0 || count !== view.getUint16(end + 8, true)) {
-    fail("multi-disk archives are not supported");
+    fail('multi-disk archives are not supported');
   }
 
   if (centralOffset + centralSize > end) {
-    fail("broken central directory (it runs past its end record)");
+    fail('broken central directory (it runs past its end record)');
   }
 
   const entries: ArchiveEntry[] = [];
@@ -142,7 +142,7 @@ export function parseArchive(path: string, bytes: Uint8Array): Archive {
 
     entries.push({
       name,
-      method: methodCode === 0 ? "stored" : "deflate",
+      method: methodCode === 0 ? 'stored' : 'deflate',
       crc32: crc,
       size,
       compressedSize,
@@ -169,7 +169,7 @@ export function entryBytes(archive: Archive, name: string): Uint8Array {
   let data: Uint8Array;
 
   try {
-    data = entry.method === "stored" ? entry.raw : new Uint8Array(inflateRawSync(entry.raw));
+    data = entry.method === 'stored' ? entry.raw : new Uint8Array(inflateRawSync(entry.raw));
   } catch (error) {
     throw new ArchiveError(archive.path, `entry "${name}" does not inflate (${String(error)})`);
   }
@@ -205,7 +205,7 @@ export function buildArchive(path: string, entries: NewEntry[]): Uint8Array {
 
   const encoder = new TextEncoder();
   const prepared = entries.map((item) => {
-    if ("entry" in item) {
+    if ('entry' in item) {
       return {
         ...item.entry,
         name: encoder.encode(item.name ?? item.entry.name),
@@ -213,7 +213,7 @@ export function buildArchive(path: string, entries: NewEntry[]): Uint8Array {
       };
     }
 
-    const raw = item.method === "stored" ? item.data : deflateRawSync(item.data, { level: 6 });
+    const raw = item.method === 'stored' ? item.data : deflateRawSync(item.data, { level: 6 });
 
     return {
       name: encoder.encode(item.name),
@@ -240,7 +240,7 @@ export function buildArchive(path: string, entries: NewEntry[]): Uint8Array {
   }
 
   if (localTotal + centralTotal + END_SIZE >= LIMIT) {
-    throw new ArchiveError(path, "the archive would be 4 GiB or more");
+    throw new ArchiveError(path, 'the archive would be 4 GiB or more');
   }
 
   const bytes = new Uint8Array(localTotal + centralTotal + END_SIZE);
@@ -249,13 +249,13 @@ export function buildArchive(path: string, entries: NewEntry[]): Uint8Array {
   let at = 0;
 
   for (const entry of prepared) {
-    const version = entry.method === "deflate" ? 20 : 10;
+    const version = entry.method === 'deflate' ? 20 : 10;
 
     offsets.push(at);
     view.setUint32(at, LOCAL_SIGNATURE, true);
     view.setUint16(at + 4, version, true);
     view.setUint16(at + 6, 0, true);
-    view.setUint16(at + 8, entry.method === "deflate" ? 8 : 0, true);
+    view.setUint16(at + 8, entry.method === 'deflate' ? 8 : 0, true);
     view.setUint16(at + 10, DOS_TIME, true);
     view.setUint16(at + 12, DOS_DATE, true);
     view.setUint32(at + 14, entry.crc32, true);
@@ -271,13 +271,13 @@ export function buildArchive(path: string, entries: NewEntry[]): Uint8Array {
   const centralOffset = at;
 
   prepared.forEach((entry, index) => {
-    const version = entry.method === "deflate" ? 20 : 10;
+    const version = entry.method === 'deflate' ? 20 : 10;
 
     view.setUint32(at, CENTRAL_SIGNATURE, true);
     view.setUint16(at + 4, UNIX_HOST | version, true);
     view.setUint16(at + 6, version, true);
     view.setUint16(at + 8, 0, true);
-    view.setUint16(at + 10, entry.method === "deflate" ? 8 : 0, true);
+    view.setUint16(at + 10, entry.method === 'deflate' ? 8 : 0, true);
     view.setUint16(at + 12, DOS_TIME, true);
     view.setUint16(at + 14, DOS_DATE, true);
     view.setUint32(at + 16, entry.crc32, true);

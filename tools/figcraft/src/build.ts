@@ -1,11 +1,11 @@
-import type { Command } from "./engine";
+import type { Command } from './engine';
 
 type Scalar = number | string;
 
 /** A component property of a `set`, bound to the layer of that name in each variant that has one. */
 export type SetProperty = {
   name: string;
-  type: "boolean" | "text" | "instanceSwap";
+  type: 'boolean' | 'text' | 'instanceSwap';
   default?: unknown;
   /** Layer name inside the variants. */
   layer: string;
@@ -66,7 +66,7 @@ export type TreeNode = {
   index?: number;
 
   // Frames
-  layout?: "vertical" | "horizontal" | "grid" | null;
+  layout?: 'vertical' | 'horizontal' | 'grid' | null;
   gap?: Scalar;
   /** One value, [vertical, horizontal] or [top, right, bottom, left]. */
   pad?: Scalar | Scalar[];
@@ -89,7 +89,7 @@ export type TreeNode = {
   path?: string;
 };
 
-export type NameUse = { kind: "variable" | "style" | "component"; name: string };
+export type NameUse = { kind: 'variable' | 'style' | 'component'; name: string };
 
 export type Expansion = {
   commands: Command[];
@@ -114,51 +114,51 @@ export type ExpandOptions = {
 
 export class TreeError extends Error {}
 
-const KINDS = ["frame", "text", "instance", "shape", "section", "set"] as const;
+const KINDS = ['frame', 'text', 'instance', 'shape', 'section', 'set'] as const;
 
 /** The kinds that hold other layers. */
-const CONTAINERS = new Set<string>(["frame", "section", "set"]);
+const CONTAINERS = new Set<string>(['frame', 'section', 'set']);
 
 /** What a component property of each type binds on its layer. */
 const PROPERTY_FIELDS: Record<string, string> = {
-  boolean: "visible",
-  text: "characters",
-  instanceSwap: "mainComponent",
+  boolean: 'visible',
+  text: 'characters',
+  instanceSwap: 'mainComponent',
 };
 
 const KEYS = new Set([
   ...KINDS,
-  "component",
-  "name",
-  "as",
-  "x",
-  "y",
-  "w",
-  "h",
-  "fill",
-  "stroke",
-  "strokeWeight",
-  "radius",
-  "opacity",
-  "props",
-  "bind",
-  "layout",
-  "gap",
-  "pad",
-  "align",
-  "cross",
-  "clip",
-  "children",
-  "style",
-  "textAlign",
-  "properties",
-  "mode",
-  "effect",
-  "path",
-  "glyph",
+  'component',
+  'name',
+  'as',
+  'x',
+  'y',
+  'w',
+  'h',
+  'fill',
+  'stroke',
+  'strokeWeight',
+  'radius',
+  'opacity',
+  'props',
+  'bind',
+  'layout',
+  'gap',
+  'pad',
+  'align',
+  'cross',
+  'clip',
+  'children',
+  'style',
+  'textAlign',
+  'properties',
+  'mode',
+  'effect',
+  'path',
+  'glyph',
 ]);
 
-const PAD_SIDES = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"] as const;
+const PAD_SIDES = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const;
 
 type Ref = { $ref: string };
 type Parent = number | Ref | undefined;
@@ -168,13 +168,13 @@ export function expandTree(input: TreeNode | TreeNode[], options: ExpandOptions)
   const nodes = Array.isArray(input) ? input : [input];
 
   if (nodes.length === 0) {
-    throw new TreeError("the tree is empty");
+    throw new TreeError('the tree is empty');
   }
 
   const builder = new Builder(expansion, options);
 
   nodes.forEach((node, index) => {
-    const path = Array.isArray(input) ? `tree[${index}]` : "tree";
+    const path = Array.isArray(input) ? `tree[${index}]` : 'tree';
     const placed = options.at ? { x: options.at[0], y: options.at[1], ...node } : node;
     // A top-level node may name its own parent and its place in it, so one call can add layers
     // to several existing frames, each where it belongs.
@@ -211,24 +211,24 @@ class Builder {
 
   /** Emits one layer and its children. Returns the index of its create command. */
   node(node: TreeNode, parent: Parent, path: string): number {
-    if (!node || typeof node !== "object" || Array.isArray(node)) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) {
       throw new TreeError(`${path}: a layer must be an object`);
     }
 
     for (const key of Object.keys(node)) {
-      if (key === "parent" || key === "index") {
+      if (key === 'parent' || key === 'index') {
         throw new TreeError(`${path}: only a top-level node takes "parent" and "index"`);
       }
 
       if (!KEYS.has(key)) {
-        throw new TreeError(`${path}: unknown key "${key}". Valid keys: ${[...KEYS].join(", ")}`);
+        throw new TreeError(`${path}: unknown key "${key}". Valid keys: ${[...KEYS].join(', ')}`);
       }
     }
 
     const kinds = KINDS.filter((kind) => node[kind] !== undefined);
 
     if (kinds.length !== 1) {
-      throw new TreeError(`${path}: needs exactly one of ${KINDS.join(", ")}`);
+      throw new TreeError(`${path}: needs exactly one of ${KINDS.join(', ')}`);
     }
 
     const kind = kinds[0] as (typeof KINDS)[number];
@@ -237,7 +237,7 @@ class Builder {
       throw new TreeError(`${path}: only a frame, a section or a set can have children`);
     }
 
-    if (node.component !== undefined && kind !== "frame") {
+    if (node.component !== undefined && kind !== 'frame') {
       throw new TreeError(`${path}: only a frame can be a component`);
     }
 
@@ -247,7 +247,7 @@ class Builder {
     const ref = `n${this.counter}`;
     const self: Ref = { $ref: ref };
     const layerName =
-      node.name ?? node.frame ?? (kind === "text" ? String(node.text).slice(0, 40) : undefined);
+      node.name ?? node.frame ?? (kind === 'text' ? String(node.text).slice(0, 40) : undefined);
 
     for (const scope of this.scopes) {
       if (layerName !== undefined && !scope.has(layerName)) {
@@ -257,16 +257,16 @@ class Builder {
 
     let created: number;
 
-    if (kind === "set") {
+    if (kind === 'set') {
       // A set is made out of its variants, so they come first and it has no children of its own.
       created = this.componentSet(node, parent, ref, self, path);
-    } else if (kind === "section") {
+    } else if (kind === 'section') {
       created = this.section(node, parent, ref, self);
-    } else if (kind === "frame") {
+    } else if (kind === 'frame') {
       created = this.frame(node, parent, ref, self);
-    } else if (kind === "text") {
+    } else if (kind === 'text') {
       created = this.text(node, parent, ref, self);
-    } else if (kind === "instance") {
+    } else if (kind === 'instance') {
       created = this.instance(node, parent, ref, self, path);
     } else {
       created = this.shape(node, parent, ref, self);
@@ -280,7 +280,7 @@ class Builder {
       this.out.named[node.as] = created;
     }
 
-    if (kind !== "set") {
+    if (kind !== 'set') {
       this.built.set(
         node,
         (node.children ?? []).map((child, index) => {
@@ -292,21 +292,21 @@ class Builder {
     }
 
     if (node.effect) {
-      this.use(this.emit("style.apply", { ids: [self], style: node.effect }), "style", node.effect);
+      this.use(this.emit('style.apply', { ids: [self], style: node.effect }), 'style', node.effect);
     }
 
     // After the children: an instance made inside a frame that already has a mode keeps the
     // default mode's text sizes until the mode is set again (figcraft-cli 0.17.0).
     for (const [collection, mode] of Object.entries(node.mode ?? {})) {
-      this.emit("variable.setMode", { ids: [self], collection, mode });
+      this.emit('variable.setMode', { ids: [self], collection, mode });
     }
 
-    if (kind === "frame") {
+    if (kind === 'frame') {
       this.refill(self, node);
     }
 
     if (node.component) {
-      this.emit("component.create", { ids: [self] });
+      this.emit('component.create', { ids: [self] });
     }
 
     return created;
@@ -316,7 +316,7 @@ class Builder {
   moveTo(created: number, parent: number, index: number): void {
     const ref = this.out.commands[created]?.as as string;
 
-    this.emit("node.reparent", { ids: [{ $ref: ref }], parent, index });
+    this.emit('node.reparent', { ids: [{ $ref: ref }], parent, index });
   }
 
   /**
@@ -330,19 +330,19 @@ class Builder {
     const children = this.built.get(node) ?? [];
 
     for (const [axis, side] of [
-      ["sizingH", "w"],
-      ["sizingV", "h"],
+      ['sizingH', 'w'],
+      ['sizingV', 'h'],
     ] as const) {
-      const filling = children.filter((child) => child.node[side] === "fill");
+      const filling = children.filter((child) => child.node[side] === 'fill');
 
-      if (sizing[axis] !== "hug" || filling.length === 0) {
+      if (sizing[axis] !== 'hug' || filling.length === 0) {
         continue;
       }
 
-      this.set(self, { [axis]: "hug" });
+      this.set(self, { [axis]: 'hug' });
 
       for (const child of filling) {
-        this.set(child.self, { [axis]: "fill" });
+        this.set(child.self, { [axis]: 'fill' });
       }
     }
   }
@@ -353,11 +353,17 @@ class Builder {
     props: Record<string, unknown>,
     binds: [string, string][],
   ): void {
-    if (node.align) props.mainAlign = node.align;
-    if (node.cross) props.crossAlign = node.cross;
-    if (node.clip !== undefined) props.clip = node.clip;
+    if (node.align) {
+      props.mainAlign = node.align;
+    }
+    if (node.cross) {
+      props.crossAlign = node.cross;
+    }
+    if (node.clip !== undefined) {
+      props.clip = node.clip;
+    }
 
-    this.scalar(node.gap, "gap", "gap", props, binds);
+    this.scalar(node.gap, 'gap', 'gap', props, binds);
     this.padding(node.pad, props, binds);
     this.appearance(node, props, binds);
   }
@@ -374,8 +380,8 @@ class Builder {
     this.container(node, props, binds);
 
     const created = this.emit(
-      "node.create",
-      { type: "frame", name: node.frame, ...placement(node, parent), props },
+      'node.create',
+      { type: 'frame', name: node.frame, ...placement(node, parent), props },
       ref,
     );
 
@@ -394,14 +400,16 @@ class Builder {
     Object.assign(props, node.props);
 
     const params: Record<string, unknown> = {
-      type: "section",
+      type: 'section',
       name: node.section,
       ...placement(node, parent),
     };
 
-    if (Object.keys(props).length > 0) params.props = props;
+    if (Object.keys(props).length > 0) {
+      params.props = props;
+    }
 
-    const created = this.emit("node.create", params, ref);
+    const created = this.emit('node.create', params, ref);
 
     this.binds(self, binds);
     this.rawBinds(self, node.bind);
@@ -429,7 +437,7 @@ class Builder {
     const variants = children.map((child, index) => {
       const childPath = `${path}.children[${index}]`;
 
-      if (!child || typeof child !== "object" || child.frame === undefined || child.component) {
+      if (!child || typeof child !== 'object' || child.frame === undefined || child.component) {
         throw new TreeError(
           `${childPath}: a variant is a plain frame named "Property=Value, Property=Value"`,
         );
@@ -447,9 +455,9 @@ class Builder {
     });
     const ids = variants.map((variant) => variant.self);
 
-    this.emit("component.createMultiple", { ids });
+    this.emit('component.createMultiple', { ids });
 
-    const created = this.emit("component.combineVariants", { ids }, ref);
+    const created = this.emit('component.combineVariants', { ids }, ref);
     // A set has a stroke of its own; counted in, it would push the variants off the padding.
     const props: Record<string, unknown> = {
       name: node.set,
@@ -460,10 +468,18 @@ class Builder {
 
     this.container(node, props, binds);
 
-    if (node.x !== undefined) props.x = node.x;
-    if (node.y !== undefined) props.y = node.y;
-    if (typeof node.w === "number") props.width = node.w;
-    if (typeof node.h === "number") props.height = node.h;
+    if (node.x !== undefined) {
+      props.x = node.x;
+    }
+    if (node.y !== undefined) {
+      props.y = node.y;
+    }
+    if (typeof node.w === 'number') {
+      props.width = node.w;
+    }
+    if (typeof node.h === 'number') {
+      props.height = node.h;
+    }
 
     this.set(self, { ...props, ...frameSizing(node), ...node.props });
     this.binds(self, binds);
@@ -490,7 +506,7 @@ class Builder {
 
       if (!field) {
         throw new TreeError(
-          `${path}: property "${property.name}" needs a type: ${Object.keys(PROPERTY_FIELDS).join(", ")}`,
+          `${path}: property "${property.name}" needs a type: ${Object.keys(PROPERTY_FIELDS).join(', ')}`,
         );
       }
 
@@ -507,12 +523,14 @@ class Builder {
         layer: first,
       };
 
-      if (property.default !== undefined) definition.default = property.default;
+      if (property.default !== undefined) {
+        definition.default = property.default;
+      }
 
-      this.emit("component.addProperty", definition);
+      this.emit('component.addProperty', definition);
 
       for (const layer of rest) {
-        this.emit("component.bindProperty", { layer, property: property.name, field });
+        this.emit('component.bindProperty', { layer, property: property.name, field });
       }
     }
 
@@ -521,9 +539,9 @@ class Builder {
 
   private text(node: TreeNode, parent: Parent, ref: string, self: Ref): number {
     const created = this.emit(
-      "node.create",
+      'node.create',
       {
-        type: "text",
+        type: 'text',
         characters: node.text,
         name: node.name ?? String(node.text).slice(0, 40),
         ...placement(node, parent, false),
@@ -532,9 +550,9 @@ class Builder {
     );
 
     if (node.style) {
-      const index = this.emit("style.apply", { ids: [self], style: node.style });
+      const index = this.emit('style.apply', { ids: [self], style: node.style });
 
-      this.use(index, "style", node.style);
+      this.use(index, 'style', node.style);
     }
 
     const props: Record<string, unknown> = {};
@@ -542,20 +560,22 @@ class Builder {
 
     this.appearance(node, props, binds);
 
-    if (node.textAlign) props.textAlign = node.textAlign;
+    if (node.textAlign) {
+      props.textAlign = node.textAlign;
+    }
 
-    if (node.w === "fill") {
-      Object.assign(props, { sizingH: "fill", textAutoResize: "height" });
-    } else if (typeof node.w === "number") {
-      Object.assign(props, { width: node.w, textAutoResize: "height" });
+    if (node.w === 'fill') {
+      Object.assign(props, { sizingH: 'fill', textAutoResize: 'height' });
+    } else if (typeof node.w === 'number') {
+      Object.assign(props, { width: node.w, textAutoResize: 'height' });
     } else {
-      props.textAutoResize = "widthAndHeight";
+      props.textAutoResize = 'widthAndHeight';
     }
 
     this.set(self, { ...props, ...node.props });
 
-    if (typeof node.w === "number") {
-      this.set(self, { sizingH: "fixed" });
+    if (typeof node.w === 'number') {
+      this.set(self, { sizingH: 'fixed' });
     }
 
     this.binds(self, binds);
@@ -567,9 +587,9 @@ class Builder {
   private instance(node: TreeNode, parent: Parent, ref: string, self: Ref, path: string): number {
     let component: number | Ref;
 
-    if (typeof node.instance === "number") {
+    if (typeof node.instance === 'number') {
       component = node.instance;
-    } else if (typeof node.instance === "object" && node.instance !== null) {
+    } else if (typeof node.instance === 'object' && node.instance !== null) {
       // A component or set built earlier in this tree, by its "as" name.
       const index = this.out.named[node.instance.$ref];
       const internal = index === undefined ? undefined : this.out.commands[index]?.as;
@@ -584,7 +604,7 @@ class Builder {
       const found = this.options.component(name);
 
       if (found === null) {
-        throw new UnknownName(`${path}: no component named "${name}"`, { kind: "component", name });
+        throw new UnknownName(`${path}: no component named "${name}"`, { kind: 'component', name });
       }
 
       component = found;
@@ -592,11 +612,17 @@ class Builder {
 
     const params: Record<string, unknown> = { component };
 
-    if (parent !== undefined) params.parent = parent;
-    if (node.x !== undefined) params.x = node.x;
-    if (node.y !== undefined) params.y = node.y;
+    if (parent !== undefined) {
+      params.parent = parent;
+    }
+    if (node.x !== undefined) {
+      params.x = node.x;
+    }
+    if (node.y !== undefined) {
+      params.y = node.y;
+    }
 
-    const created = this.emit("instance.create", params, ref);
+    const created = this.emit('instance.create', params, ref);
 
     if (Array.isArray(node.properties)) {
       throw new TreeError(`${path}: an instance's "properties" is an object of {name: value}`);
@@ -607,14 +633,14 @@ class Builder {
       // together with a variant, FigCraft drops the colour the variant gives the swapped glyph.
       const entries = Object.entries(node.properties);
       const isSwap = (value: unknown): boolean =>
-        typeof value === "number" || (typeof value === "object" && value !== null);
+        typeof value === 'number' || (typeof value === 'object' && value !== null);
 
       for (const part of [
         entries.filter(([, value]) => !isSwap(value)),
         entries.filter(([, value]) => isSwap(value)),
       ]) {
         if (part.length > 0) {
-          this.emit("instance.setProperties", {
+          this.emit('instance.setProperties', {
             ids: [self],
             properties: Object.fromEntries(part),
           });
@@ -625,15 +651,25 @@ class Builder {
     const props: Record<string, unknown> = {};
     const binds: [string, string][] = [];
 
-    if (node.name) props.name = node.name;
+    if (node.name) {
+      props.name = node.name;
+    }
 
     const horizontal = sizingOf(node.w);
     const vertical = sizingOf(node.h);
 
-    if (horizontal) props.sizingH = horizontal;
-    if (vertical) props.sizingV = vertical;
-    if (typeof node.w === "number") props.width = node.w;
-    if (typeof node.h === "number") props.height = node.h;
+    if (horizontal) {
+      props.sizingH = horizontal;
+    }
+    if (vertical) {
+      props.sizingV = vertical;
+    }
+    if (typeof node.w === 'number') {
+      props.width = node.w;
+    }
+    if (typeof node.h === 'number') {
+      props.height = node.h;
+    }
 
     this.appearance(node, props, binds);
     this.set(self, { ...props, ...node.props });
@@ -644,14 +680,14 @@ class Builder {
       // The glyph is a layer of the icon, so it is found inside the new instance, after any swap.
       const found = `${ref}-glyph`;
 
-      this.emit("node.find", { root: self, name: "Glyph", limit: 1 }, found);
+      this.emit('node.find', { root: self, name: 'Glyph', limit: 1 }, found);
       this.use(
-        this.emit("variable.bind", {
-          ids: [{ $ref: found, field: "ids/0" }],
-          field: "stroke",
+        this.emit('variable.bind', {
+          ids: [{ $ref: found, field: 'ids/0' }],
+          field: 'stroke',
           variable: node.glyph,
         }),
-        "variable",
+        'variable',
         node.glyph,
       );
     }
@@ -667,20 +703,30 @@ class Builder {
 
     const params: Record<string, unknown> = { type: node.shape, ...placement(node, parent) };
 
-    if (node.name) params.name = node.name;
-    if (node.path) params.path = node.path;
+    if (node.name) {
+      params.name = node.name;
+    }
+    if (node.path) {
+      params.path = node.path;
+    }
 
     Object.assign(props, node.props);
 
-    if (Object.keys(props).length > 0) params.props = props;
+    if (Object.keys(props).length > 0) {
+      params.props = props;
+    }
 
-    const created = this.emit("node.create", params, ref);
+    const created = this.emit('node.create', params, ref);
     const sizing: Record<string, unknown> = {};
     const horizontal = sizingOf(node.w);
     const vertical = sizingOf(node.h);
 
-    if (horizontal) sizing.sizingH = horizontal;
-    if (vertical) sizing.sizingV = vertical;
+    if (horizontal) {
+      sizing.sizingH = horizontal;
+    }
+    if (vertical) {
+      sizing.sizingV = vertical;
+    }
 
     this.set(self, sizing);
     this.binds(self, binds);
@@ -695,24 +741,32 @@ class Builder {
     props: Record<string, unknown>,
     binds: [string, string][],
   ): void {
-    if (node.fill !== undefined) props.fill = colour(node.fill);
-    if (node.stroke !== undefined) props.stroke = colour(node.stroke);
+    if (node.fill !== undefined) {
+      props.fill = colour(node.fill);
+    }
+    if (node.stroke !== undefined) {
+      props.stroke = colour(node.stroke);
+    }
 
-    this.scalar(node.strokeWeight, "strokeWeight", "strokeWeight", props, binds);
-    this.scalar(node.opacity, "opacity", "opacity", props, binds);
+    this.scalar(node.strokeWeight, 'strokeWeight', 'strokeWeight', props, binds);
+    this.scalar(node.opacity, 'opacity', 'opacity', props, binds);
 
     if (Array.isArray(node.radius)) {
       props.cornerRadius = node.radius;
     } else {
-      this.scalar(node.radius, "cornerRadius", "cornerRadius", props, binds);
+      this.scalar(node.radius, 'cornerRadius', 'cornerRadius', props, binds);
     }
 
-    if (typeof node.w === "string" && !sizingOf(node.w)) binds.push(["width", node.w]);
-    if (typeof node.h === "string" && !sizingOf(node.h)) binds.push(["height", node.h]);
+    if (typeof node.w === 'string' && !sizingOf(node.w)) {
+      binds.push(['width', node.w]);
+    }
+    if (typeof node.h === 'string' && !sizingOf(node.h)) {
+      binds.push(['height', node.h]);
+    }
   }
 
   private padding(
-    pad: TreeNode["pad"],
+    pad: TreeNode['pad'],
     props: Record<string, unknown>,
     binds: [string, string][],
   ): void {
@@ -721,10 +775,10 @@ class Builder {
     }
 
     if (!Array.isArray(pad)) {
-      if (typeof pad === "number") {
+      if (typeof pad === 'number') {
         props.padding = pad;
       } else {
-        binds.push(["paddingVertical", pad], ["paddingHorizontal", pad]);
+        binds.push(['paddingVertical', pad], ['paddingHorizontal', pad]);
       }
 
       return;
@@ -733,18 +787,18 @@ class Builder {
     if (pad.length === 2) {
       const [vertical, horizontal] = pad as [Scalar, Scalar];
 
-      if (typeof vertical === "number") {
+      if (typeof vertical === 'number') {
         props.paddingTop = vertical;
         props.paddingBottom = vertical;
       } else {
-        binds.push(["paddingVertical", vertical]);
+        binds.push(['paddingVertical', vertical]);
       }
 
-      if (typeof horizontal === "number") {
+      if (typeof horizontal === 'number') {
         props.paddingLeft = horizontal;
         props.paddingRight = horizontal;
       } else {
-        binds.push(["paddingHorizontal", horizontal]);
+        binds.push(['paddingHorizontal', horizontal]);
       }
 
       return;
@@ -759,7 +813,7 @@ class Builder {
     pad.forEach((value, index) => {
       const side = PAD_SIDES[index] as string;
 
-      if (typeof value === "number") {
+      if (typeof value === 'number') {
         props[side] = value;
       } else {
         binds.push([side, value]);
@@ -778,7 +832,7 @@ class Builder {
       return;
     }
 
-    if (typeof value === "number") {
+    if (typeof value === 'number') {
       props[prop] = value;
     } else {
       binds.push([field, value]);
@@ -787,9 +841,9 @@ class Builder {
 
   private binds(self: Ref, binds: [string, string][]): void {
     for (const [field, variable] of binds) {
-      const index = this.emit("variable.bind", { ids: [self], field, variable });
+      const index = this.emit('variable.bind', { ids: [self], field, variable });
 
-      this.use(index, "variable", variable);
+      this.use(index, 'variable', variable);
     }
   }
 
@@ -802,7 +856,7 @@ class Builder {
       return;
     }
 
-    this.useVariables(this.emit("node.set", { ids: [self], ...props }), props);
+    this.useVariables(this.emit('node.set', { ids: [self], ...props }), props);
   }
 
   private emit(command: string, params: Record<string, unknown>, as?: string): number {
@@ -816,7 +870,7 @@ class Builder {
 
     const index = this.out.commands.length - 1;
 
-    if (params.props && typeof params.props === "object") {
+    if (params.props && typeof params.props === 'object') {
       this.useVariables(index, params.props as Record<string, unknown>);
     }
 
@@ -827,12 +881,12 @@ class Builder {
   private useVariables(index: number, props: Record<string, unknown>): void {
     for (const value of Object.values(props)) {
       if (isVariableRef(value)) {
-        this.use(index, "variable", value.$var);
+        this.use(index, 'variable', value.$var);
       }
     }
   }
 
-  private use(index: number, kind: NameUse["kind"], name: string): void {
+  private use(index: number, kind: NameUse['kind'], name: string): void {
     const list = this.out.uses.get(index) ?? [];
 
     list.push({ kind, name });
@@ -853,20 +907,30 @@ export class UnknownName extends TreeError {
 function placement(node: TreeNode, parent: Parent, withSize = true): Record<string, unknown> {
   const params: Record<string, unknown> = {};
 
-  if (parent !== undefined) params.parent = parent;
-  if (node.x !== undefined) params.x = node.x;
-  if (node.y !== undefined) params.y = node.y;
+  if (parent !== undefined) {
+    params.parent = parent;
+  }
+  if (node.x !== undefined) {
+    params.x = node.x;
+  }
+  if (node.y !== undefined) {
+    params.y = node.y;
+  }
 
   if (withSize) {
-    if (typeof node.w === "number") params.width = node.w;
-    if (typeof node.h === "number") params.height = node.h;
+    if (typeof node.w === 'number') {
+      params.width = node.w;
+    }
+    if (typeof node.h === 'number') {
+      params.height = node.h;
+    }
   }
 
   return params;
 }
 
-function layoutOf(node: TreeNode): TreeNode["layout"] {
-  return node.layout === undefined ? "vertical" : node.layout;
+function layoutOf(node: TreeNode): TreeNode['layout'] {
+  return node.layout === undefined ? 'vertical' : node.layout;
 }
 
 /** How an auto-layout frame sizes: by its `w` and `h`, hugging by default. */
@@ -876,17 +940,17 @@ function frameSizing(node: TreeNode): Record<string, unknown> {
   }
 
   return {
-    sizingH: sizingOf(node.w) ?? (typeof node.w === "number" ? "fixed" : "hug"),
-    sizingV: sizingOf(node.h) ?? (typeof node.h === "number" ? "fixed" : "hug"),
+    sizingH: sizingOf(node.w) ?? (typeof node.w === 'number' ? 'fixed' : 'hug'),
+    sizingV: sizingOf(node.h) ?? (typeof node.h === 'number' ? 'fixed' : 'hug'),
   };
 }
 
-function sizingOf(value: Scalar | undefined): "fill" | "hug" | null {
-  return value === "fill" || value === "hug" ? value : null;
+function sizingOf(value: Scalar | undefined): 'fill' | 'hug' | null {
+  return value === 'fill' || value === 'hug' ? value : null;
 }
 
 function colour(value: string | null): unknown {
-  if (value === null || value === "none") {
+  if (value === null || value === 'none') {
     return null;
   }
 
@@ -895,8 +959,8 @@ function colour(value: string | null): unknown {
 
 function isVariableRef(value: unknown): value is { $var: string } {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    typeof (value as { $var?: unknown }).$var === "string"
+    typeof (value as { $var?: unknown }).$var === 'string'
   );
 }

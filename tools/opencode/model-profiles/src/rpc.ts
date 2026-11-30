@@ -1,14 +1,14 @@
-import { Rpc } from "@opencode/plugin/rpc";
+import { Rpc } from '@opencode/plugin/rpc';
 
 const meter = {
-  type: "object",
+  type: 'object',
   properties: {
-    label: { type: "string" },
-    percent: { type: "number" },
-    resetsAt: { type: "number" },
-    limited: { type: "boolean" },
+    label: { type: 'string' },
+    percent: { type: 'number' },
+    resetsAt: { type: 'number' },
+    limited: { type: 'boolean' },
   },
-  required: ["label", "percent"],
+  required: ['label', 'percent'],
   additionalProperties: false,
 } as const;
 
@@ -17,24 +17,24 @@ const meter = {
  * only ever receives the normalized meters.
  */
 export const ModelProfilesRpc = Rpc.define({
-  id: "model-profiles",
+  id: 'model-profiles',
   methods: {
     quota: {
       input: {
-        type: "object",
-        properties: { providerID: { type: "string" }, modelID: { type: "string" } },
-        required: ["providerID"],
+        type: 'object',
+        properties: { providerID: { type: 'string' }, modelID: { type: 'string' } },
+        required: ['providerID'],
         additionalProperties: false,
       },
       output: {
-        type: "object",
+        type: 'object',
         properties: {
-          status: { enum: ["ok", "unsupported", "error"] },
-          meters: { type: "array", items: meter },
-          message: { type: "string" },
-          hint: { type: "string" },
+          status: { enum: ['ok', 'unsupported', 'error'] },
+          meters: { type: 'array', items: meter },
+          message: { type: 'string' },
+          hint: { type: 'string' },
         },
-        required: ["status"],
+        required: ['status'],
         additionalProperties: false,
       },
     },

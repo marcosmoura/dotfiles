@@ -70,7 +70,7 @@ export type Rail = { prompts: Prompt[]; reading: string | null };
 /** A prompt as it left the composer: when, and whether a turn was running, so it waits in the queue. */
 export type Typed = { text: string; at: number; isQueued: boolean };
 
-export type Status = "running" | "done" | "failed" | "stopped";
+export type Status = 'running' | 'done' | 'failed' | 'stopped';
 
 export type Agent = {
   id: string;
@@ -86,7 +86,7 @@ export type Agent = {
   endedAt: number | null;
 };
 
-declare module "claude-code" {
+declare module 'claude-code' {
   interface PluginState {
     sidebar: {
       main: Shaped<Main>;

@@ -16,37 +16,39 @@ export interface Meter {
 
 export type Quota =
   /** `monthSpend`: USD spent this calendar month (UTC), when an Admin API key reports it. */
-  | { status: "ok"; meters: Meter[]; monthSpend?: number }
+  | { status: 'ok'; meters: Meter[]; monthSpend?: number }
   /** No quota source; `hint` (shown instead of `n/a`) says why when known. */
-  | { status: "unsupported"; hint?: string }
-  | { status: "error"; message: string };
+  | { status: 'unsupported'; hint?: string }
+  | { status: 'error'; message: string };
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const num = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 // --- Claude subscription (claude-agent, or an Anthropic OAuth credential) ---
 
-export const ANTHROPIC_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+export const ANTHROPIC_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 /**
  * Anthropic throttles the usage endpoint hard for generic clients (HTTP 429)
  * but not for Claude Code, so the request identifies as Claude Code.
  */
-export const CLAUDE_CODE_USER_AGENT = "claude-code/2.1.0";
+export const CLAUDE_CODE_USER_AGENT = 'claude-code/2.1.0';
 
 /**
  * `GET /api/oauth/usage`: `{ five_hour: { utilization, resets_at }, seven_day: ... }`.
  * Ultra has no five-hour window, so `fiveHour: false` leaves it out.
  */
 export function parseAnthropicUsage(body: unknown, { fiveHour = true } = {}): Meter[] {
-  if (!isObject(body)) throw new Error("unexpected usage response");
+  if (!isObject(body)) {
+    throw new Error('unexpected usage response');
+  }
   const windows: Array<[string, string]> = [
-    ...(fiveHour ? [["five_hour", "5h"] as [string, string]] : []),
-    ["seven_day", "7d"],
+    ...(fiveHour ? [['five_hour', '5h'] as [string, string]] : []),
+    ['seven_day', '7d'],
   ];
   const meters: Meter[] = [];
   for (const [key, label] of windows) {
@@ -56,11 +58,15 @@ export function parseAnthropicUsage(body: unknown, { fiveHour = true } = {}): Me
       meters.push({ label, percent: 0 });
       continue;
     }
-    if (!isObject(window)) continue;
+    if (!isObject(window)) {
+      continue;
+    }
     const percent = num(window.utilization);
-    if (percent === undefined) continue;
+    if (percent === undefined) {
+      continue;
+    }
     const resetsAt =
-      typeof window.resets_at === "string" ? Date.parse(window.resets_at) : Number.NaN;
+      typeof window.resets_at === 'string' ? Date.parse(window.resets_at) : Number.NaN;
     meters.push({
       label,
       percent,
@@ -79,22 +85,26 @@ export interface ClaudeCodeLogin {
 
 /** `default_claude_max_20x` -> `20x`. */
 const tierMultiplier = (tier: unknown): string | undefined =>
-  typeof tier === "string" ? /_(\d+x)$/.exec(tier)?.[1] : undefined;
+  typeof tier === 'string' ? /_(\d+x)$/.exec(tier)?.[1] : undefined;
 
 /** The access token Claude Code keeps in its credentials JSON, and whether it is Ultra. */
 export function claudeCodeLogin(raw: string): ClaudeCodeLogin | undefined {
   try {
     const data = JSON.parse(raw) as unknown;
-    if (!isObject(data) || !isObject(data.claudeAiOauth)) return undefined;
+    if (!isObject(data) || !isObject(data.claudeAiOauth)) {
+      return undefined;
+    }
     const { accessToken, subscriptionType, rateLimitTier } = data.claudeAiOauth;
-    if (typeof accessToken !== "string" || accessToken === "") return undefined;
-    const type = typeof subscriptionType === "string" ? subscriptionType.toLowerCase() : "";
+    if (typeof accessToken !== 'string' || accessToken === '') {
+      return undefined;
+    }
+    const type = typeof subscriptionType === 'string' ? subscriptionType.toLowerCase() : '';
     const multiplier = tierMultiplier(rateLimitTier);
     // Max 20x is the Ultra plan; Claude Code records it as `max` on a 20x tier.
     const ultra =
-      type === "ultra" ||
-      (type === "max" && multiplier === "20x") ||
-      (typeof rateLimitTier === "string" && /ultra/i.test(rateLimitTier));
+      type === 'ultra' ||
+      (type === 'max' && multiplier === '20x') ||
+      (typeof rateLimitTier === 'string' && /ultra/i.test(rateLimitTier));
     return { token: accessToken, ultra };
   } catch {
     return undefined;
@@ -109,13 +119,15 @@ export async function fetchAnthropicUsage(
   const response = await fetcher(ANTHROPIC_USAGE_URL, {
     headers: {
       authorization: `Bearer ${token}`,
-      "anthropic-beta": "oauth-2025-04-20",
-      "user-agent": CLAUDE_CODE_USER_AGENT,
-      accept: "application/json",
+      'anthropic-beta': 'oauth-2025-04-20',
+      'user-agent': CLAUDE_CODE_USER_AGENT,
+      accept: 'application/json',
     },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`Anthropic usage: HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Anthropic usage: HTTP ${response.status}`);
+  }
   return parseAnthropicUsage(await response.json(), options);
 }
 
@@ -127,18 +139,20 @@ export async function fetchAnthropicUsage(
  */
 export function parseAnthropicRateLimits(headers: Headers): Meter[] {
   const kinds: Array<[string, string]> = [
-    ["requests", "req"],
-    ["input-tokens", "in"],
-    ["output-tokens", "out"],
+    ['requests', 'req'],
+    ['input-tokens', 'in'],
+    ['output-tokens', 'out'],
   ];
   const meters: Meter[] = [];
   for (const [kind, label] of kinds) {
     const rawRemaining = headers.get(`anthropic-ratelimit-${kind}-remaining`);
     const limit = Number(headers.get(`anthropic-ratelimit-${kind}-limit`));
     const remaining = Number(rawRemaining);
-    if (rawRemaining === null || !(limit > 0) || !Number.isFinite(remaining)) continue;
+    if (rawRemaining === null || !(limit > 0) || !Number.isFinite(remaining)) {
+      continue;
+    }
     const percent = ((limit - remaining) / limit) * 100;
-    const resetsAt = Date.parse(headers.get(`anthropic-ratelimit-${kind}-reset`) ?? "");
+    const resetsAt = Date.parse(headers.get(`anthropic-ratelimit-${kind}-reset`) ?? '');
     meters.push({
       label,
       percent,
@@ -155,21 +169,29 @@ export function parseAnthropicRateLimits(headers: Headers): Meter[] {
  * There is no endpoint for the prepaid credit balance; the Admin API cost
  * report is the closest: spend per day, in cents as decimal strings.
  */
-export const ANTHROPIC_COST_URL = "https://api.anthropic.com/v1/organizations/cost_report";
+export const ANTHROPIC_COST_URL = 'https://api.anthropic.com/v1/organizations/cost_report';
 
 export function parseAnthropicCost(body: unknown): { dollars: number; nextPage?: string } {
-  if (!isObject(body) || !Array.isArray(body.data)) throw new Error("unexpected cost response");
+  if (!isObject(body) || !Array.isArray(body.data)) {
+    throw new Error('unexpected cost response');
+  }
   let cents = 0;
   for (const bucket of body.data) {
-    if (!isObject(bucket) || !Array.isArray(bucket.results)) continue;
+    if (!isObject(bucket) || !Array.isArray(bucket.results)) {
+      continue;
+    }
     for (const result of bucket.results) {
-      if (!isObject(result) || result.currency !== "USD") continue;
+      if (!isObject(result) || result.currency !== 'USD') {
+        continue;
+      }
       const amount = Number(result.amount);
-      if (Number.isFinite(amount)) cents += amount;
+      if (Number.isFinite(amount)) {
+        cents += amount;
+      }
     }
   }
   const nextPage =
-    body.has_more === true && typeof body.next_page === "string" ? body.next_page : undefined;
+    body.has_more === true && typeof body.next_page === 'string' ? body.next_page : undefined;
   return { dollars: cents / 100, ...(nextPage ? { nextPage } : {}) };
 }
 
@@ -182,23 +204,27 @@ export async function fetchAnthropicMonthSpend(
   const today = new Date(now);
   const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
     .toISOString()
-    .replace(/\.\d{3}Z$/, "Z");
+    .replace(/\.\d{3}Z$/, 'Z');
   let dollars = 0;
   let page: string | undefined;
   do {
     const url = new URL(ANTHROPIC_COST_URL);
-    url.searchParams.set("starting_at", start);
-    url.searchParams.set("limit", "31");
-    if (page) url.searchParams.set("page", page);
+    url.searchParams.set('starting_at', start);
+    url.searchParams.set('limit', '31');
+    if (page) {
+      url.searchParams.set('page', page);
+    }
     const response = await fetcher(url.toString(), {
       headers: {
-        "x-api-key": adminKey,
-        "anthropic-version": "2023-06-01",
-        accept: "application/json",
+        'x-api-key': adminKey,
+        'anthropic-version': '2023-06-01',
+        accept: 'application/json',
       },
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error(`Anthropic cost report: HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`Anthropic cost report: HTTP ${response.status}`);
+    }
     const result = parseAnthropicCost(await response.json());
     dollars += result.dollars;
     page = result.nextPage;
@@ -219,7 +245,7 @@ export interface OpenCodeLimits {
   budgets: Array<{
     limit: number;
     spent: number;
-    coverage: "all" | "models";
+    coverage: 'all' | 'models';
     models: Array<{ providerID: string }>;
     resetsAt: number;
   }>;
@@ -231,14 +257,18 @@ export interface OpenCodeLimits {
  * `opencode` integration is signed in to the Console.
  */
 export function openCodeQuota(providerID: string, data: OpenCodeLimits | null): Quota {
-  if (!data) return { status: "unsupported", hint: "sign in to Console" };
+  if (!data) {
+    return { status: 'unsupported', hint: 'sign in to Console' };
+  }
   const budgets = data.budgets.filter(
     (budget) =>
-      budget.coverage === "all" || budget.models.some((model) => model.providerID === providerID),
+      budget.coverage === 'all' || budget.models.some((model) => model.providerID === providerID),
   );
-  if (budgets.length === 0) return { status: "unsupported", hint: "no budget" };
+  if (budgets.length === 0) {
+    return { status: 'unsupported', hint: 'no budget' };
+  }
   return {
-    status: "ok",
+    status: 'ok',
     meters: budgets.map((budget) => {
       const percent = budget.limit > 0 ? (budget.spent / budget.limit) * 100 : 0;
       return {
@@ -256,12 +286,13 @@ export function openCodeQuota(providerID: string, data: OpenCodeLimits | null): 
  * Go usage from. It accepts the Go API key, so it works without a Console
  * sign-in: `{ usage: { rolling|weekly|monthly: { status, percent, resetsAt } } }`.
  */
-export const GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
+export const GO_USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 
 const toMillis = (value: unknown): number | undefined => {
-  if (typeof value === "number" && Number.isFinite(value))
+  if (typeof value === 'number' && Number.isFinite(value)) {
     return value < 1e12 ? value * 1000 : value;
-  if (typeof value === "string") {
+  }
+  if (typeof value === 'string') {
     const parsed = Date.parse(value);
     return Number.isFinite(parsed) ? parsed : undefined;
   }
@@ -269,24 +300,30 @@ const toMillis = (value: unknown): number | undefined => {
 };
 
 export function parseGoUsage(body: unknown): Meter[] {
-  if (!isObject(body) || !isObject(body.usage)) throw new Error("unexpected Go usage response");
+  if (!isObject(body) || !isObject(body.usage)) {
+    throw new Error('unexpected Go usage response');
+  }
   const windows: Array<[string, string]> = [
-    ["rolling", "5h"],
-    ["weekly", "wk"],
-    ["monthly", "mo"],
+    ['rolling', '5h'],
+    ['weekly', 'wk'],
+    ['monthly', 'mo'],
   ];
   const meters: Meter[] = [];
   for (const [key, label] of windows) {
     const window = body.usage[key];
-    if (!isObject(window)) continue;
+    if (!isObject(window)) {
+      continue;
+    }
     const percent = num(window.percent);
-    if (percent === undefined) continue;
+    if (percent === undefined) {
+      continue;
+    }
     const resetsAt = toMillis(window.resetsAt);
     meters.push({
       label,
       percent,
       ...(resetsAt !== undefined ? { resetsAt } : {}),
-      ...(window.status === "rate-limited" || percent >= 100 ? { limited: true } : {}),
+      ...(window.status === 'rate-limited' || percent >= 100 ? { limited: true } : {}),
     });
   }
   return meters;
@@ -294,31 +331,37 @@ export function parseGoUsage(body: unknown): Meter[] {
 
 export async function fetchGoUsage(key: string, fetcher: Fetch): Promise<Meter[]> {
   const response = await fetcher(GO_USAGE_URL, {
-    headers: { authorization: `Bearer ${key}`, accept: "application/json" },
+    headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`Go usage: HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Go usage: HTTP ${response.status}`);
+  }
   return parseGoUsage(await response.json());
 }
 
 // --- Antigravity (google provider, antigravity-* models) ---
 
 /** opencode-antigravity-auth serves Antigravity models as `google/antigravity-*`. */
-export const isAntigravityModel = (modelID: string): boolean => modelID.startsWith("antigravity-");
+export const isAntigravityModel = (modelID: string): boolean => modelID.startsWith('antigravity-');
 
 /** The endpoint opencode-antigravity-auth reads quota from. */
 export const ANTIGRAVITY_USAGE_URL =
-  "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
+  'https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels';
 export const ANTIGRAVITY_USER_AGENT =
-  "antigravity/hub/2.24.0 (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)";
+  'antigravity/hub/2.24.0 (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)';
 
-const ANTIGRAVITY_GROUPS = ["Claude", "Gemini Pro", "Gemini Flash"] as const;
+const ANTIGRAVITY_GROUPS = ['Claude', 'Gemini Pro', 'Gemini Flash'] as const;
 type AntigravityGroup = (typeof ANTIGRAVITY_GROUPS)[number];
 
 const antigravityGroup = (name: string): AntigravityGroup | undefined => {
-  if (name.includes("claude")) return "Claude";
-  if (!name.includes("gemini")) return undefined;
-  return name.includes("flash") ? "Gemini Flash" : "Gemini Pro";
+  if (name.includes('claude')) {
+    return 'Claude';
+  }
+  if (!name.includes('gemini')) {
+    return undefined;
+  }
+  return name.includes('flash') ? 'Gemini Flash' : 'Gemini Pro';
 };
 
 /**
@@ -327,17 +370,21 @@ const antigravityGroup = (name: string): AntigravityGroup | undefined => {
  */
 export function parseAntigravityUsage(body: unknown): Meter[] {
   if (!isObject(body) || !isObject(body.models)) {
-    throw new Error("unexpected Antigravity usage response");
+    throw new Error('unexpected Antigravity usage response');
   }
   const pools = new Map<AntigravityGroup, { remaining: number; resetsAt?: number }>();
   for (const [modelID, model] of Object.entries(body.models)) {
-    if (!isObject(model) || model.disabled === true || !isObject(model.quotaInfo)) continue;
+    if (!isObject(model) || model.disabled === true || !isObject(model.quotaInfo)) {
+      continue;
+    }
     const name = [modelID, model.displayName, model.modelName]
-      .filter((part) => typeof part === "string")
-      .join(" ")
+      .filter((part) => typeof part === 'string')
+      .join(' ')
       .toLowerCase();
     const group = antigravityGroup(name);
-    if (!group) continue;
+    if (!group) {
+      continue;
+    }
     // A quota without a readable fraction is treated as exhausted.
     const remaining = Math.min(1, Math.max(0, num(model.quotaInfo.remainingFraction) ?? 0));
     const resetsAt = toMillis(model.quotaInfo.resetTime);
@@ -354,7 +401,9 @@ export function parseAntigravityUsage(body: unknown): Meter[] {
   }
   return ANTIGRAVITY_GROUPS.flatMap((label) => {
     const pool = pools.get(label);
-    if (!pool) return [];
+    if (!pool) {
+      return [];
+    }
     const percent = (1 - pool.remaining) * 100;
     return [
       {
@@ -369,16 +418,18 @@ export function parseAntigravityUsage(body: unknown): Meter[] {
 
 export async function fetchAntigravityUsage(token: string, fetcher: Fetch): Promise<Meter[]> {
   const response = await fetcher(ANTIGRAVITY_USAGE_URL, {
-    method: "POST",
+    method: 'POST',
     headers: {
       authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-      "user-agent": ANTIGRAVITY_USER_AGENT,
+      'content-type': 'application/json',
+      'user-agent': ANTIGRAVITY_USER_AGENT,
     },
-    body: "{}",
+    body: '{}',
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`Antigravity usage: HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Antigravity usage: HTTP ${response.status}`);
+  }
   return parseAntigravityUsage(await response.json());
 }
 
@@ -386,11 +437,15 @@ export async function fetchAntigravityUsage(token: string, fetcher: Fetch): Prom
 
 export function formatDuration(ms: number): string {
   const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
+  if (hours < 24) {
+    return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
+  }
   const days = Math.floor(hours / 24);
-  return `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+  return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`;
 }
 
 /** `$12.34`. */
@@ -410,17 +465,25 @@ export function formatMeter(item: Meter): string {
 export function nextReset(meters: Meter[], now: number): string | undefined {
   const candidates = meters.filter((item) => item.resetsAt !== undefined && item.resetsAt > now);
   const pick = candidates.reduce<Meter | undefined>((best, item) => {
-    if (!best) return item;
-    if (Boolean(item.limited) !== Boolean(best.limited)) return item.limited ? item : best;
+    if (!best) {
+      return item;
+    }
+    if (Boolean(item.limited) !== Boolean(best.limited)) {
+      return item.limited ? item : best;
+    }
     return item.percent > best.percent ? item : best;
   }, undefined);
   return pick ? formatDuration(pick.resetsAt! - now) : undefined;
 }
 
-export type Severity = "normal" | "warning" | "error";
+export type Severity = 'normal' | 'warning' | 'error';
 
 export function severity(item: Meter): Severity {
-  if (item.limited || item.percent >= 100) return "error";
-  if (item.percent >= 80) return "warning";
-  return "normal";
+  if (item.limited || item.percent >= 100) {
+    return 'error';
+  }
+  if (item.percent >= 80) {
+    return 'warning';
+  }
+  return 'normal';
 }

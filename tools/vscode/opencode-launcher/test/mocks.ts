@@ -1,6 +1,5 @@
-import * as realFs from "node:fs";
-
-import { mock } from "bun:test";
+import { mock } from 'bun:test';
+import * as realFs from 'node:fs';
 
 type Listener<T> = (value: T) => void;
 
@@ -84,7 +83,7 @@ const closeTerminalEmitter = new FakeEventEmitter<unknown>();
 export const vscodeMock = {
   EventEmitter: FakeEventEmitter,
   Uri: {
-    file: (fsPath: string) => ({ fsPath, scheme: "file" }),
+    file: (fsPath: string) => ({ fsPath, scheme: 'file' }),
   },
   ViewColumn: { Active: -1 },
   commands: {
@@ -107,9 +106,9 @@ export const vscodeMock = {
 
 const fsCopy = { ...realFs };
 
-mock.module("node:fs", () => ({ ...fsCopy, ...fsMock, default: { ...fsCopy, ...fsMock } }));
-mock.module("node-pty", () => ({ spawn }));
-mock.module("vscode", () => vscodeMock);
+mock.module('node:fs', () => ({ ...fsCopy, ...fsMock, default: { ...fsCopy, ...fsMock } }));
+mock.module('node-pty', () => ({ spawn }));
+mock.module('vscode', () => vscodeMock);
 
 export function resetMocks(): void {
   ptyState.last = undefined;

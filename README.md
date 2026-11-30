@@ -35,8 +35,8 @@ order and stops at the first one that fails.
 | `tools`    | Installs dependencies for `tools/` and wires them into their host apps.             |
 | `agents`   | Registers the MCP servers Claude Code keeps outside its tracked config.             |
 | `doctor`   | Checks that this Mac matches the repo, without changing anything.                   |
-| `lint`     | Checks every shell file: shellcheck, `bash -n`, `zsh -n` and shfmt.                 |
-| `format`   | Formats every shell file in place with shfmt.                                       |
+| `lint`     | Checks shell files (shellcheck, `bash -n`, `zsh -n`, shfmt), then Oxfmt and Oxlint. |
+| `format`   | Formats shell files with shfmt and everything else Oxfmt supports, in place.        |
 
 `packages` takes ecosystems as arguments, for example `mise run packages rust lua`. Without
 arguments it does `node`, `python`, `ruby`, `rust` and `lua`.

@@ -2,7 +2,7 @@
 // OpenCode load the terminal plugin; this entry only satisfies the package
 // shape so a single line in `plugins` loads both halves.
 const plugin = {
-  id: "dotfiles.subagents",
+  id: 'dotfiles.subagents',
   setup() {},
 };
 

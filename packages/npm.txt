@@ -1,10 +1,8 @@
-@fsouza/prettierd
 @johnnymorganz/stylua-bin
 @vscode/codicons
 corepack
 cspell
 nx
-prettier
 stylelint
 stylelint-lsp
 typescript

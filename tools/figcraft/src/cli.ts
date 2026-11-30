@@ -1,8 +1,8 @@
-import { check, rebaseReason } from "./check";
-import { createContext } from "./context";
-import { serve } from "./mcp";
-import { mergeCommand } from "./merge";
-import { findTool, render, TOOLS } from "./tools";
+import { check, rebaseReason } from './check';
+import { createContext } from './context';
+import { serve } from './mcp';
+import { mergeCommand } from './merge';
+import { findTool, render, TOOLS } from './tools';
 
 const USAGE = `figkit: read and build a FigCraft design file
 
@@ -15,7 +15,7 @@ const USAGE = `figkit: read and build a FigCraft design file
                              bring the design of <ref> into this checkout's copy after git merge
 
 Commands:
-${TOOLS.map((tool) => `  ${tool.name.padEnd(6)} ${firstSentence(tool.description)}`).join("\n")}
+${TOOLS.map((tool) => `  ${tool.name.padEnd(6)} ${firstSentence(tool.description)}`).join('\n')}
 
 The design file is the copy in this checkout, named by its .figkit.json, or FIGKIT_FILE.
 Input is one JSON object; flags add or override its keys (--name Card --limit 5).
@@ -23,25 +23,25 @@ Input is one JSON object; flags add or override its keys (--name Card --limit 5)
 Run "figkit <command> --help" for a command's full description and keys.`;
 
 export async function main(argv: string[]): Promise<number> {
-  const live = argv.includes("--live");
-  const args = argv.filter((arg) => arg !== "--live");
+  const live = argv.includes('--live');
+  const args = argv.filter((arg) => arg !== '--live');
   const [command, ...rest] = args;
 
-  if (!command || command === "--help" || command === "-h") {
+  if (!command || command === '--help' || command === '-h') {
     process.stdout.write(`${USAGE}\n`);
 
     return command ? 0 : 1;
   }
 
-  if (command === "mcp") {
+  if (command === 'mcp') {
     return serve({ live });
   }
 
-  if (command === "check" && rest[0] === "--rebase") {
+  if (command === 'check' && rest[0] === '--rebase') {
     const [, upstream, branch] = rest;
 
     if (!upstream) {
-      process.stderr.write("error: usage: figkit check --rebase <upstream> [<branch>]\n");
+      process.stderr.write('error: usage: figkit check --rebase <upstream> [<branch>]\n');
 
       return 1;
     }
@@ -55,7 +55,7 @@ export async function main(argv: string[]): Promise<number> {
     return reason ? 1 : 0;
   }
 
-  if (command === "check") {
+  if (command === 'check') {
     const result = await check(process.cwd());
 
     for (const reason of result.reasons) {
@@ -65,7 +65,7 @@ export async function main(argv: string[]): Promise<number> {
     return result.ok ? 0 : 1;
   }
 
-  if (command === "merge") {
+  if (command === 'merge') {
     return mergeCommand(process.cwd(), rest);
   }
 
@@ -77,8 +77,8 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  if (rest.includes("--help")) {
-    const keys = Object.keys((tool.inputSchema.properties ?? {}) as object).join(", ");
+  if (rest.includes('--help')) {
+    const keys = Object.keys((tool.inputSchema.properties ?? {}) as object).join(', ');
 
     process.stdout.write(`figkit ${tool.name}: ${tool.description}\nKeys: ${keys}\n`);
 
@@ -92,7 +92,7 @@ export async function main(argv: string[]): Promise<number> {
 
     // `use` in the shell works on the working directory's checkout, or on the one it names.
     const cwd =
-      tool.name === "use" && typeof input.checkout === "string" ? input.checkout : undefined;
+      tool.name === 'use' && typeof input.checkout === 'string' ? input.checkout : undefined;
 
     context = await createContext({ live, cwd });
 
@@ -118,7 +118,7 @@ export async function readInput(
 
   const first = args[0];
 
-  if (first !== undefined && !first.startsWith("--")) {
+  if (first !== undefined && !first.startsWith('--')) {
     input = await readPositional(first, primary);
     index = 1;
   }
@@ -126,14 +126,14 @@ export async function readInput(
   while (index < args.length) {
     const flag = args[index] as string;
 
-    if (!flag.startsWith("--")) {
+    if (!flag.startsWith('--')) {
       throw new Error(`unexpected argument "${flag}"; flags look like --key value`);
     }
 
     const key = flag.slice(2);
     const next = args[index + 1];
 
-    if (next === undefined || next.startsWith("--")) {
+    if (next === undefined || next.startsWith('--')) {
       input[key] = true;
       index += 1;
     } else {
@@ -149,11 +149,11 @@ async function readPositional(
   argument: string,
   primary?: string,
 ): Promise<Record<string, unknown>> {
-  if (argument === "-") {
+  if (argument === '-') {
     return parseObject(await Bun.stdin.text());
   }
 
-  if (argument.startsWith("@")) {
+  if (argument.startsWith('@')) {
     return parseObject(await Bun.file(argument.slice(1)).text());
   }
 
@@ -162,7 +162,7 @@ async function readPositional(
   }
 
   // A bare word is the command's main key: `figkit help node.set`, `figkit read 42`.
-  if (primary === "name" && /^\d+$/.test(argument)) {
+  if (primary === 'name' && /^\d+$/.test(argument)) {
     return { id: Number(argument) };
   }
 
@@ -178,14 +178,14 @@ function parseObject(text: string): Record<string, unknown> {
     throw new Error(`the input is not valid JSON: ${(error as Error).message}`);
   }
 
-  if (!value || typeof value !== "object") {
-    throw new Error("the input must be a JSON object");
+  if (!value || typeof value !== 'object') {
+    throw new Error('the input must be a JSON object');
   }
 
   // A bare tree or command list is accepted where the wrapper object would be obvious.
   if (Array.isArray(value)) {
     const looksLikeCommands = value.every(
-      (entry) => entry && typeof entry === "object" && "command" in entry,
+      (entry) => entry && typeof entry === 'object' && 'command' in entry,
     );
 
     return looksLikeCommands ? { commands: value } : { tree: value };
@@ -203,7 +203,7 @@ function parseValue(text: string): unknown {
 }
 
 function firstSentence(text: string): string {
-  const end = text.indexOf(". ");
+  const end = text.indexOf('. ');
 
   return end > 0 ? text.slice(0, end + 1) : text;
 }

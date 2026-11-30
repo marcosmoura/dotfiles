@@ -1,16 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { readFileSync, unlinkSync } from "node:fs";
-import { mkdir, open, readFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { randomUUID } from 'node:crypto';
+import { readFileSync, unlinkSync } from 'node:fs';
+import { mkdir, open, readFile, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { log } from "./logger";
+import { log } from './logger';
 
 export type AppLock = {
   release: () => Promise<void>;
 };
 
-const DEFAULT_LOCK_DIRECTORY = join(tmpdir(), "figkit-locks");
+const DEFAULT_LOCK_DIRECTORY = join(tmpdir(), 'figkit-locks');
 
 /**
  * One proxy per app control port. A second `figcraft-cli mcp --attach` can hang behind the first,
@@ -33,7 +33,7 @@ export async function acquireAppLock(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const handle = await open(path, "wx");
+      const handle = await open(path, 'wx');
 
       try {
         await handle.writeFile(`${token}\n`);
@@ -49,11 +49,11 @@ export async function acquireAppLock(
         }
 
         released = true;
-        process.off("exit", onExit);
+        process.off('exit', onExit);
         await removeOwnedLock(path, token);
       };
 
-      process.once("exit", onExit);
+      process.once('exit', onExit);
 
       return { release };
     } catch (error) {
@@ -82,8 +82,8 @@ export async function acquireAppLock(
 
 async function readLockOwner(path: string): Promise<number | null> {
   try {
-    const content = await readFile(path, "utf8");
-    const pid = Number(content.split(":", 1)[0]?.trim());
+    const content = await readFile(path, 'utf8');
+    const pid = Number(content.split(':', 1)[0]?.trim());
 
     return Number.isInteger(pid) && pid > 0 ? pid : null;
   } catch {
@@ -97,13 +97,13 @@ function isAlive(pid: number): boolean {
 
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
   }
 }
 
 async function removeOwnedLock(path: string, token: string): Promise<void> {
   try {
-    const content = await readFile(path, "utf8");
+    const content = await readFile(path, 'utf8');
 
     if (content.trim() !== token) {
       return;
@@ -117,7 +117,7 @@ async function removeOwnedLock(path: string, token: string): Promise<void> {
 
 function removeOwnedLockSync(path: string, token: string): void {
   try {
-    if (readFileSync(path, "utf8").trim() !== token) {
+    if (readFileSync(path, 'utf8').trim() !== token) {
       return;
     }
 
@@ -128,7 +128,7 @@ function removeOwnedLockSync(path: string, token: string): void {
 }
 
 function isExists(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "EEXIST";
+  return (error as NodeJS.ErrnoException).code === 'EEXIST';
 }
 
 function describe(error: unknown): string {

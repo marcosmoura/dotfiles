@@ -45,6 +45,7 @@ nowrap
 nvimtools
 objc
 osascript
+oxfmt
 oxlint
 parser
 plex

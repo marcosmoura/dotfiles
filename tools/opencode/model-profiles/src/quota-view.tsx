@@ -1,5 +1,6 @@
-import { createEffect, Index, Show } from "solid-js";
-import type { Plugin } from "@opencode/plugin/tui";
+import type { Plugin } from '@opencode/plugin/tui';
+import { createEffect, Index, Show } from 'solid-js';
+
 import {
   formatMeter,
   formatSpend,
@@ -10,9 +11,9 @@ import {
   type Meter,
   type OpenCodeLimits,
   type Quota,
-} from "./quota.js";
-import { ModelProfilesRpc } from "./rpc.js";
-import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from "./server.js";
+} from './quota.js';
+import { ModelProfilesRpc } from './rpc.js';
+import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from './server.js';
 
 interface Entry {
   quota: Quota;
@@ -35,14 +36,16 @@ export function registerQuotaSidebar(
   monthSpend: () => Promise<number | undefined> = anthropicMonthSpend,
 ): () => void {
   // In-memory cache: survives hot reloads, shared by every render.
-  const [cache, updateCache] = context.storage.memory("quota", {
+  const [cache, updateCache] = context.storage.memory('quota', {
     initial: { entries: {} as Record<string, Entry> },
   });
   const inflight = new Set<string>();
   // A (re)load retries failed lookups right away instead of after the TTL.
   updateCache((draft) => {
     for (const [providerID, entry] of Object.entries(draft.entries)) {
-      if (entry.quota.status !== "ok") delete draft.entries[providerID];
+      if (entry.quota.status !== 'ok') {
+        delete draft.entries[providerID];
+      }
     }
   });
 
@@ -52,21 +55,25 @@ export function registerQuotaSidebar(
 
   // Every Antigravity model shares one quota source, separate from native Google.
   const cacheKey = (providerID: string, modelID?: string): string =>
-    providerID === "google" && modelID !== undefined && isAntigravityModel(modelID)
-      ? "google/antigravity"
+    providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)
+      ? 'google/antigravity'
       : providerID;
 
   const load = async (providerID: string, modelID?: string): Promise<Quota> => {
-    if (providerID === "claude-agent") return cachedClaudeAgentQuota(claudeUsageCacheDeps);
+    if (providerID === 'claude-agent') {
+      return cachedClaudeAgentQuota(claudeUsageCacheDeps);
+    }
     // Zen budgets come from the Console workspace. Go goes through the server
     // half, which reads Go usage with the provider's own API key.
-    if (providerID === "opencode") {
+    if (providerID === 'opencode') {
       const result = await context.client.experimental.usage.limits({
         location: { directory: location().directory },
       });
       return openCodeQuota(providerID, result.data as OpenCodeLimits | null);
     }
-    if (providerID === "anthropic") return withSpend(await serverQuota(providerID));
+    if (providerID === 'anthropic') {
+      return withSpend(await serverQuota(providerID));
+    }
     return serverQuota(providerID, modelID);
   };
 
@@ -77,19 +84,21 @@ export function registerQuotaSidebar(
     try {
       dollars = await monthSpend();
     } catch (error) {
-      return quota.status === "ok"
+      return quota.status === 'ok'
         ? quota
-        : { status: "error", message: error instanceof Error ? error.message : String(error) };
+        : { status: 'error', message: error instanceof Error ? error.message : String(error) };
     }
-    if (dollars === undefined) return quota;
-    return { status: "ok", meters: quota.status === "ok" ? quota.meters : [], monthSpend: dollars };
+    if (dollars === undefined) {
+      return quota;
+    }
+    return { status: 'ok', meters: quota.status === 'ok' ? quota.meters : [], monthSpend: dollars };
   };
 
   const serverQuota = async (providerID: string, modelID?: string): Promise<Quota> => {
     // Only Antigravity needs the model; every other lookup keeps the original
     // input, so a server half that predates modelID still answers them.
     const input =
-      providerID === "google" && modelID !== undefined && isAntigravityModel(modelID)
+      providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)
         ? { providerID, modelID }
         : { providerID };
     try {
@@ -97,8 +106,8 @@ export function registerQuotaSidebar(
     } catch (error) {
       // The background service loads a plugin's server half once per process
       // and does not pick up changes until `opencode service restart`.
-      if (String((error as { type?: unknown })?.type ?? error).includes("rpc.unavailable")) {
-        return { status: "unsupported", hint: "restart service" };
+      if (String((error as { type?: unknown })?.type ?? error).includes('rpc.unavailable')) {
+        return { status: 'unsupported', hint: 'restart service' };
       }
       throw error;
     }
@@ -108,13 +117,15 @@ export function registerQuotaSidebar(
     const key = cacheKey(providerID, modelID);
     const entry = cache.entries[key];
     const age = entry ? Date.now() - entry.fetchedAt : Number.POSITIVE_INFINITY;
-    if (inflight.has(key) || age < (force ? MIN_GAP : TTL)) return;
+    if (inflight.has(key) || age < (force ? MIN_GAP : TTL)) {
+      return;
+    }
     inflight.add(key);
     let quota: Quota;
     try {
       quota = await load(providerID, modelID);
     } catch (error) {
-      quota = { status: "error", message: error instanceof Error ? error.message : String(error) };
+      quota = { status: 'error', message: error instanceof Error ? error.message : String(error) };
     } finally {
       inflight.delete(key);
     }
@@ -125,11 +136,13 @@ export function registerQuotaSidebar(
 
   const refreshCurrent = (force = false) => {
     const providerID = currentProvider();
-    if (providerID) void refresh(providerID, currentModel(), force);
+    if (providerID) {
+      void refresh(providerID, currentModel(), force);
+    }
   };
 
   // A finished turn is when usage moves; the timer keeps idle windows current.
-  const stopIdle = context.data.on("session.idle", () => refreshCurrent(true));
+  const stopIdle = context.data.on('session.idle', () => refreshCurrent(true));
   const timer = setInterval(() => refreshCurrent(), TTL);
 
   const providerName = (providerID: string): string =>
@@ -137,15 +150,17 @@ export function registerQuotaSidebar(
     providerID;
 
   // Open/closed survives restarts, like the host's own sidebar sections.
-  const [view, updateView] = context.storage.store("quota-view", { initial: { open: true } });
+  const [view, updateView] = context.storage.store('quota-view', { initial: { open: true } });
 
   const unregister = context.ui.slot({
-    append: "sidebar.content",
+    append: 'sidebar.content',
     render: () => {
       createEffect(() => {
         const providerID = currentProvider();
         const modelID = currentModel();
-        if (providerID) void refresh(providerID, modelID);
+        if (providerID) {
+          void refresh(providerID, modelID);
+        }
       });
 
       const theme = context.theme;
@@ -160,43 +175,55 @@ export function registerQuotaSidebar(
       };
       const meters = (): Meter[] => {
         const value = quota();
-        return value?.status === "ok" ? value.meters : [];
+        return value?.status === 'ok' ? value.meters : [];
       };
       const status = (): string => {
         const value = quota();
-        if (!currentProvider()) return "no model selected";
-        if (!value) return "…";
-        if (value.status === "error") return "unavailable";
-        if (value.status === "unsupported") return value.hint ?? "n/a";
-        return "n/a";
+        if (!currentProvider()) {
+          return 'no model selected';
+        }
+        if (!value) {
+          return '…';
+        }
+        if (value.status === 'error') {
+          return 'unavailable';
+        }
+        if (value.status === 'unsupported') {
+          return value.hint ?? 'n/a';
+        }
+        return 'n/a';
       };
       // The leading dot takes the color of the most constrained meter.
       const worst = () => {
         const levels = meters().map(severity);
-        if (levels.includes("error")) return tones.error;
-        if (levels.includes("warning")) return tones.warning;
+        if (levels.includes('error')) {
+          return tones.error;
+        }
+        if (levels.includes('warning')) {
+          return tones.warning;
+        }
         return tones.normal;
       };
       const provider = () => {
         const providerID = currentProvider();
-        return providerID ? providerName(providerID) : "none";
+        return providerID ? providerName(providerID) : 'none';
       };
       const spend = (): number | undefined => {
         const value = quota();
-        return value?.status === "ok" ? value.monthSpend : undefined;
+        return value?.status === 'ok' ? value.monthSpend : undefined;
       };
       const reset = () => nextReset(meters(), Date.now());
-      const dot = () => <span style={{ fg: theme.text.faint }}>{" · "}</span>;
+      const dot = () => <span style={{ fg: theme.text.faint }}>{' · '}</span>;
       const toggle = () => void updateView((draft) => void (draft.open = !draft.open));
 
       return (
         <box flexDirection="column">
           {/* Drawn like the host's own sidebar headers (Todo, MCP). */}
           <box flexDirection="row" gap={1} onMouseDown={toggle}>
-            <text fg={theme.text.base}>{view.open ? "▼" : "▶"}</text>
+            <text fg={theme.text.base}>{view.open ? '▼' : '▶'}</text>
             <text fg={theme.text.base} wrapMode="none" truncate>
               <b>
-                Profile:{" "}
+                Profile:{' '}
                 <span style={{ fg: profile().color ?? theme.text.base }}>{profile().name}</span>
               </b>
             </text>
@@ -215,7 +242,7 @@ export function registerQuotaSidebar(
             }
           >
             <text wrapMode="none">
-              <span style={{ fg: worst() }}>{"● "}</span>
+              <span style={{ fg: worst() }}>{'● '}</span>
               <Index each={meters()}>
                 {(item, index) => (
                   <>

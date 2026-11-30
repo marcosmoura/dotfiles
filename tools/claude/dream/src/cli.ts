@@ -1,9 +1,9 @@
-import { command, memoryDir } from "./config";
-import { DreamError } from "./git";
-import { hookEnd, hookStart, parseHookInput } from "./hooks";
-import { releaseLock, takeLock } from "./lock";
-import { apply, finish, isPending, prepare, status } from "./memory";
-import { run } from "./run";
+import { command, memoryDir } from './config';
+import { DreamError } from './git';
+import { hookEnd, hookStart, parseHookInput } from './hooks';
+import { releaseLock, takeLock } from './lock';
+import { apply, finish, isPending, prepare, status } from './memory';
+import { run } from './run';
 
 const USAGE = `dream: memory consolidation for Claude Code auto memory, applied only once approved
 
@@ -26,20 +26,20 @@ export async function main(argv: string[]): Promise<number> {
   try {
     switch (name) {
       case undefined:
-      case "--help":
-      case "-h":
+      case '--help':
+      case '-h':
         return print(USAGE);
-      case "hook-start":
+      case 'hook-start':
         return print(hookStart(parseHookInput(await Bun.stdin.text())));
-      case "hook-end":
+      case 'hook-end':
         hookEnd(parseHookInput(await Bun.stdin.text()));
 
         return 0;
-      case "start":
+      case 'start':
         return print(start(args[0] ?? process.cwd()));
-      case "where":
+      case 'where':
         return print(memoryDir(args[0] ?? process.cwd()));
-      case "run":
+      case 'run':
         if (!args[0]) {
           return usage();
         }
@@ -54,11 +54,11 @@ export async function main(argv: string[]): Promise<number> {
     }
 
     switch (name) {
-      case "finish":
+      case 'finish':
         return print(finish(memory));
-      case "status":
+      case 'status':
         return print(status(memory));
-      case "apply":
+      case 'apply':
         return print(apply(memory, args.slice(1)));
       default:
         return usage();
@@ -83,7 +83,7 @@ export function start(cwd: string): string {
   }
 
   if (!takeLock(memory)) {
-    return "Another dream is running for this memory; try again when it finishes.";
+    return 'Another dream is running for this memory; try again when it finishes.';
   }
 
   try {
@@ -93,9 +93,9 @@ export function start(cwd: string): string {
       `MEMORY_DIR=${memory}`,
       `WORK=${work}`,
       `SESSIONS=${digests}`,
-      "Edit memory files in WORK only. Write WORK/DREAM_REPORT.md, then run:",
-      command("finish", memory),
-    ].join("\n");
+      'Edit memory files in WORK only. Write WORK/DREAM_REPORT.md, then run:',
+      command('finish', memory),
+    ].join('\n');
   } catch (error) {
     releaseLock(memory);
 

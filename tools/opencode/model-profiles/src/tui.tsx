@@ -1,8 +1,10 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { Plugin } from "@opencode/plugin/tui";
-import { applyPlan, readConfigState } from "./config.js";
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { Plugin } from '@opencode/plugin/tui';
+
+import { applyPlan, readConfigState } from './config.js';
 import {
   loadProfiles as loadMergedProfiles,
   planSwitch,
@@ -11,8 +13,8 @@ import {
   type ConfigState,
   type Profiles,
   type Resolution,
-} from "./profiles.js";
-import { registerQuotaSidebar } from "./quota-view.js";
+} from './profiles.js';
+import { registerQuotaSidebar } from './quota-view.js';
 
 interface State {
   active: Record<string, string>;
@@ -20,9 +22,9 @@ interface State {
 }
 
 export default Plugin.define({
-  id: "opencode.model-profiles.tui",
+  id: 'opencode.model-profiles.tui',
   setup(context) {
-    const [state, updateState] = context.storage.store("state", {
+    const [state, updateState] = context.storage.store('state', {
       initial: { active: {}, snapshots: {} } as State,
     });
 
@@ -31,9 +33,11 @@ export default Plugin.define({
 
     const readProfilesFile = (path: string): string | undefined => {
       try {
-        return readFileSync(path, "utf8");
+        return readFileSync(path, 'utf8');
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return undefined;
+        }
         throw new Error(`cannot read ${path}: ${error instanceof Error ? error.message : error}`);
       }
     };
@@ -46,23 +50,27 @@ export default Plugin.define({
       const mtime = (path: string) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? -1;
       const key = [res.profilesPath, mtime(res.profilesPath)]
         .concat(res.local ? [res.globalProfilesPath, mtime(res.globalProfilesPath)] : [])
-        .join("|");
-      if (colorCache?.key !== key) colorCache = { key, profiles: loadProfiles(res) };
+        .join('|');
+      if (colorCache?.key !== key) {
+        colorCache = { key, profiles: loadProfiles(res) };
+      }
       return colorCache.profiles;
     };
 
     const readConfig = (res: Resolution): string => {
       try {
-        return readFileSync(res.configPath, "utf8");
+        return readFileSync(res.configPath, 'utf8');
       } catch {
-        return "";
+        return '';
       }
     };
 
     const parseModelRef = (ref: string): { providerID: string; id: string; variant?: string } => {
-      const [base, variant] = ref.split("#");
-      const slash = base!.indexOf("/");
-      if (slash <= 0) throw new Error(`invalid model ref: ${ref}`);
+      const [base, variant] = ref.split('#');
+      const slash = base!.indexOf('/');
+      if (slash <= 0) {
+        throw new Error(`invalid model ref: ${ref}`);
+      }
       const providerID = base!.slice(0, slash);
       const id = base!.slice(slash + 1);
       return { providerID, id, ...(variant ? { variant } : {}) };
@@ -72,13 +80,19 @@ export default Plugin.define({
     // own pinned model, so push the profile's model for the session's agent.
     const syncSessionModel = async (configState: ConfigState): Promise<void> => {
       const route = context.ui.router.current();
-      if (route.type !== "session") return;
+      if (route.type !== 'session') {
+        return;
+      }
       const session = context.data.session.get(route.sessionID);
-      if (!session) return;
+      if (!session) {
+        return;
+      }
 
       const agentModel = session.agent ? configState.agents?.[session.agent]?.model : undefined;
-      const ref = typeof agentModel === "string" ? agentModel : configState.model;
-      if (!ref) return;
+      const ref = typeof agentModel === 'string' ? agentModel : configState.model;
+      if (!ref) {
+        return;
+      }
       await context.client.session.switchModel({
         sessionID: route.sessionID,
         model: parseModelRef(ref),
@@ -93,14 +107,18 @@ export default Plugin.define({
         const current = readConfigState(text);
         const existing = state.snapshots[res.configPath];
         // Capture the pre-switch baseline exactly once, before the first switch away.
-        const snapshot = name !== "default" && !existing ? current : existing;
+        const snapshot = name !== 'default' && !existing ? current : existing;
 
         const plan = planSwitch(name, profiles, current, existing);
         const updated = applyPlan(text, plan);
-        if (updated !== text) writeFileSync(res.configPath, updated);
+        if (updated !== text) {
+          writeFileSync(res.configPath, updated);
+        }
 
         updateState((draft) => {
-          if (snapshot) draft.snapshots[res.configPath] = snapshot;
+          if (snapshot) {
+            draft.snapshots[res.configPath] = snapshot;
+          }
           draft.active[res.configPath] = name;
         });
 
@@ -111,14 +129,14 @@ export default Plugin.define({
             message: `Profile ${name} saved, but the session model could not be updated: ${
               error instanceof Error ? error.message : String(error)
             }`,
-            variant: "error",
+            variant: 'error',
           });
         }
-        context.ui.toast.show({ message: `Model profile enabled: ${name}`, variant: "success" });
+        context.ui.toast.show({ message: `Model profile enabled: ${name}`, variant: 'success' });
       } catch (error) {
         context.ui.toast.show({
           message: error instanceof Error ? error.message : String(error),
-          variant: "error",
+          variant: 'error',
         });
       }
     };
@@ -128,13 +146,13 @@ export default Plugin.define({
         const res = resolve();
         const profiles = loadProfiles(res);
         const selected = await context.ui.dialog.select({
-          title: "Model profile",
-          current: state.active[res.configPath] ?? "default",
+          title: 'Model profile',
+          current: state.active[res.configPath] ?? 'default',
           options: [
             {
-              title: "default",
-              value: "default",
-              description: "Default models from configuration",
+              title: 'default',
+              value: 'default',
+              description: 'Default models from configuration',
             },
             ...Object.entries(profiles).map(([name, profile]) => ({
               title: name,
@@ -143,11 +161,13 @@ export default Plugin.define({
             })),
           ],
         });
-        if (selected !== undefined) await switchProfile(selected);
+        if (selected !== undefined) {
+          await switchProfile(selected);
+        }
       } catch (error) {
         context.ui.toast.show({
           message: error instanceof Error ? error.message : String(error),
-          variant: "error",
+          variant: 'error',
         });
       }
     };
@@ -157,14 +177,18 @@ export default Plugin.define({
       try {
         let dir = location().directory;
         for (;;) {
-          const wf = join(dir, ".agents", "workflow.json");
+          const wf = join(dir, '.agents', 'workflow.json');
           if (existsSync(wf)) {
-            const parsed = JSON.parse(readFileSync(wf, "utf8")) as { profiles?: unknown };
-            return typeof parsed.profiles === "object" && parsed.profiles !== null;
+            const parsed = JSON.parse(readFileSync(wf, 'utf8')) as { profiles?: unknown };
+            return typeof parsed.profiles === 'object' && parsed.profiles !== null;
           }
-          if (existsSync(join(dir, ".git"))) return false;
+          if (existsSync(join(dir, '.git'))) {
+            return false;
+          }
           const parent = dirname(dir);
-          if (parent === dir) return false;
+          if (parent === dir) {
+            return false;
+          }
           dir = parent;
         }
       } catch {
@@ -177,22 +201,24 @@ export default Plugin.define({
     // "Keymap.Provider is missing". The always-mounted "app" slot gives the
     // layer a Solid owner; the registration unwinds with the slot's unmount.
     const unregisterApp = context.ui.slot({
-      append: "app",
+      append: 'app',
       render: () => {
         context.keymap.layer(() => ({
-          mode: "global",
+          mode: 'global',
           priority: 10,
           commands: [
             {
-              id: "model-profiles.switch",
-              title: "Switch model profile",
-              group: "Model",
-              slash: { name: "profile", arguments: true },
+              id: 'model-profiles.switch',
+              title: 'Switch model profile',
+              group: 'Model',
+              slash: { name: 'profile', arguments: true },
               enabled: () => !hasWorkflowProfiles(),
               suggested: true,
               run: async (input: string | undefined) => {
                 const name = input?.trim();
-                if (!name) return pickProfile();
+                if (!name) {
+                  return pickProfile();
+                }
                 await switchProfile(name);
               },
             },
@@ -207,12 +233,12 @@ export default Plugin.define({
     const activeProfile = (): { name: string; color?: string } => {
       try {
         const res = resolve();
-        const name = state.active[res.configPath] ?? "default";
+        const name = state.active[res.configPath] ?? 'default';
         const color = profileColor(name, sidebarProfiles(res));
         return color ? { name, color } : { name };
       } catch {
         // Missing, unreadable or invalid profiles: render the name uncolored.
-        return { name: "default" };
+        return { name: 'default' };
       }
     };
 

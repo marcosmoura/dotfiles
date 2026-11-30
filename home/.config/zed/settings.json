@@ -85,7 +85,6 @@
   "cli_default_open_behavior": "new_window",
   "code_actions_on_format": {
     "source.addMissingImports.ts": true,
-    "source.fixAll.eslint": true,
     "source.fixAll.oxc": true,
     "source.fixAll.stylelint": true,
     "source.fixAll.ts": true,
@@ -105,7 +104,6 @@
   },
   "ensure_final_newline_on_save": true,
   "file_types": {
-    "json": [".prettierrc"],
     "shellscript": [".ssh-config", "yabairc"]
   },
   "format_on_save": "on",

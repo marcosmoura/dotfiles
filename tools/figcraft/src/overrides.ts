@@ -1,4 +1,4 @@
-import type { Command } from "./engine";
+import type { Command } from './engine';
 
 /**
  * What an instance changes inside itself: typed-over text, a fill variable, a size. FigCraft keeps
@@ -45,16 +45,16 @@ export type Layer = {
 
 /** The properties `collectOverrides` and `planRestore` read from each layer. */
 export const OVERRIDE_FIELDS = [
-  "name",
-  "type",
-  "overrides",
-  "characters",
-  "boundVariables",
-  "width",
-  "height",
+  'name',
+  'type',
+  'overrides',
+  'characters',
+  'boundVariables',
+  'width',
+  'height',
 ];
 
-const VALUES = ["characters", "fill", "width", "height"] as const;
+const VALUES = ['characters', 'fill', 'width', 'height'] as const;
 
 /**
  * The overrides of every instance under the roots, and how many overrides of each other kind
@@ -90,11 +90,11 @@ export function collectOverrides(
       const values: Partial<Override> = {};
 
       for (const kind of layer.overrides ?? []) {
-        if (kind === "characters" && typeof layer.characters === "string") {
+        if (kind === 'characters' && typeof layer.characters === 'string') {
           values.characters = layer.characters;
-        } else if (kind === "fills" && typeof layer.boundVariables?.fill === "string") {
+        } else if (kind === 'fills' && typeof layer.boundVariables?.fill === 'string') {
           values.fill = layer.boundVariables.fill;
-        } else if (kind === "size" && layer.width !== undefined && layer.height !== undefined) {
+        } else if (kind === 'size' && layer.width !== undefined && layer.height !== undefined) {
           values.width = layer.width;
           values.height = layer.height;
         } else {
@@ -107,7 +107,7 @@ export function collectOverrides(
 
         entries.push({
           instance: inner[0],
-          layer: layer.name ?? "",
+          layer: layer.name ?? '',
           type: layer.type,
           parent: parent?.name,
           index: inner[1],
@@ -118,7 +118,7 @@ export function collectOverrides(
     }
 
     const inside =
-      layer.type === "INSTANCE" ? [...around, { id, seen: new Map<string, number>() }] : around;
+      layer.type === 'INSTANCE' ? [...around, { id, seen: new Map<string, number>() }] : around;
 
     for (const child of layer.children) {
       visit(child, layer, inside);
@@ -191,12 +191,12 @@ export function planRestore(
   };
 
   for (const [position, entry] of entries.entries()) {
-    if (!entry || typeof entry.instance !== "number" || typeof entry.layer !== "string") {
+    if (!entry || typeof entry.instance !== 'number' || typeof entry.layer !== 'string') {
       throw new Error(`override ${position} needs an "instance" id and a "layer" name.`);
     }
 
     if (!VALUES.some((key) => entry[key] !== undefined)) {
-      throw new Error(`override ${position} sets nothing. Give ${VALUES.join(", ")}.`);
+      throw new Error(`override ${position} sets nothing. Give ${VALUES.join(', ')}.`);
     }
 
     const anchor = anchors(entry).find(([id]) => layers.has(id));
@@ -211,7 +211,7 @@ export function planRestore(
       ({ layer }) => layer.name === entry.layer && (!entry.type || layer.type === entry.type),
     );
     const label =
-      `${entry.type ?? "layer"} "${entry.layer}"` + (entry.parent ? ` in "${entry.parent}"` : "");
+      `${entry.type ?? 'layer'} "${entry.layer}"` + (entry.parent ? ` in "${entry.parent}"` : '');
     let layer: Layer | undefined;
 
     if (entry.parent === undefined) {
@@ -248,7 +248,7 @@ export function planRestore(
       params.characters = entry.characters;
     }
 
-    for (const side of ["width", "height"] as const) {
+    for (const side of ['width', 'height'] as const) {
       const wanted = entry[side];
 
       if (wanted !== undefined && !(Math.abs(wanted - (layer[side] ?? Number.NaN)) < 0.01)) {
@@ -259,13 +259,13 @@ export function planRestore(
     const rebind = entry.fill !== undefined && entry.fill !== layer.boundVariables?.fill;
 
     if (Object.keys(params).length > 0) {
-      commands.push({ command: "node.set", params: { ids: [layer.id], ...params } });
+      commands.push({ command: 'node.set', params: { ids: [layer.id], ...params } });
     }
 
     if (rebind) {
       commands.push({
-        command: "variable.bind",
-        params: { ids: [layer.id], field: "fill", variable: entry.fill },
+        command: 'variable.bind',
+        params: { ids: [layer.id], field: 'fill', variable: entry.fill },
       });
     }
 

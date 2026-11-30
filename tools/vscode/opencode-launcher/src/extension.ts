@@ -1,10 +1,10 @@
-import { join } from "node:path";
+import { join } from 'node:path';
 
-import * as vscode from "vscode";
+import * as vscode from 'vscode';
 
-import { OpenCodeTerminal } from "./terminal/OpenCodeTerminal";
+import { OpenCodeTerminal } from './terminal/OpenCodeTerminal';
 
-const OPEN_OPENCODE_COMMAND = "opencodeLauncher.launch";
+const OPEN_OPENCODE_COMMAND = 'opencodeLauncher.launch';
 
 export function activate(context: vscode.ExtensionContext): void {
   const openTerminals = new Map<vscode.Terminal, OpenCodeTerminal>();
@@ -27,7 +27,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const cwd = resolveWorkspaceDirectory();
 
       if (!cwd) {
-        void vscode.window.showErrorMessage("OpenCode terminals require an open workspace folder.");
+        void vscode.window.showErrorMessage('OpenCode terminals require an open workspace folder.');
         return;
       }
 
@@ -71,7 +71,7 @@ function terminalIconPath(context: vscode.ExtensionContext): {
   light: vscode.Uri;
 } {
   return {
-    dark: vscode.Uri.file(join(context.extensionPath, "assets", "opencode-dark.svg")),
-    light: vscode.Uri.file(join(context.extensionPath, "assets", "opencode-light.svg")),
+    dark: vscode.Uri.file(join(context.extensionPath, 'assets', 'opencode-dark.svg')),
+    light: vscode.Uri.file(join(context.extensionPath, 'assets', 'opencode-light.svg')),
   };
 }

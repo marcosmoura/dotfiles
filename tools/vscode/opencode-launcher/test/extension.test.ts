@@ -1,17 +1,16 @@
-import { join } from "node:path";
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { join } from 'node:path';
 
-import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { resetMocks, vscodeMock } from './mocks';
 
-import { resetMocks, vscodeMock } from "./mocks";
-
-const { activate, deactivate } = await import("../src/extension");
-const { OpenCodeTerminal } = await import("../src/terminal/OpenCodeTerminal");
+const { activate, deactivate } = await import('../src/extension');
+const { OpenCodeTerminal } = await import('../src/terminal/OpenCodeTerminal');
 
 type Context = Parameters<typeof activate>[0];
 
 function setup(): { context: Context; launch: () => void; subscriptions: unknown[] } {
   const subscriptions: unknown[] = [];
-  const context = { extensionPath: "/ext", subscriptions } as unknown as Context;
+  const context = { extensionPath: '/ext', subscriptions } as unknown as Context;
 
   activate(context);
 
@@ -24,32 +23,32 @@ function folder(fsPath: string): { uri: { fsPath: string } } {
   return { uri: { fsPath } };
 }
 
-describe("activate", () => {
+describe('activate', () => {
   beforeEach(() => {
     resetMocks();
   });
 
-  test("registers the launch command", () => {
+  test('registers the launch command', () => {
     const { subscriptions } = setup();
 
     expect(vscodeMock.commands.registerCommand).toHaveBeenCalledTimes(1);
-    expect(vscodeMock.commands.registerCommand.mock.calls[0][0]).toBe("opencodeLauncher.launch");
+    expect(vscodeMock.commands.registerCommand.mock.calls[0][0]).toBe('opencodeLauncher.launch');
     expect(subscriptions).toHaveLength(3);
   });
 
-  test("shows an error without a workspace folder", () => {
+  test('shows an error without a workspace folder', () => {
     const { launch, subscriptions } = setup();
 
     launch();
 
     expect(vscodeMock.window.showErrorMessage).toHaveBeenCalledWith(
-      "OpenCode terminals require an open workspace folder.",
+      'OpenCode terminals require an open workspace folder.',
     );
     expect(vscodeMock.window.createTerminal).not.toHaveBeenCalled();
     expect(subscriptions).toHaveLength(3);
   });
 
-  test("shows an error with an empty workspace", () => {
+  test('shows an error with an empty workspace', () => {
     vscodeMock.workspace.workspaceFolders = [];
     const { launch } = setup();
 
@@ -59,44 +58,44 @@ describe("activate", () => {
     expect(vscodeMock.window.createTerminal).not.toHaveBeenCalled();
   });
 
-  test("uses the first workspace folder without an active editor", () => {
-    vscodeMock.workspace.workspaceFolders = [folder("/first"), folder("/second")];
+  test('uses the first workspace folder without an active editor', () => {
+    vscodeMock.workspace.workspaceFolders = [folder('/first'), folder('/second')];
     const { launch } = setup();
 
     launch();
 
     expect(vscodeMock.workspace.getWorkspaceFolder).not.toHaveBeenCalled();
     const { pty } = vscodeMock.window.createTerminal.mock.calls[0][0];
-    expect((pty as { cwd: string }).cwd).toBe("/first");
+    expect((pty as { cwd: string }).cwd).toBe('/first');
   });
 
   test("prefers the active editor's workspace folder", () => {
-    const documentUri = { fsPath: "/second/file.ts" };
-    vscodeMock.workspace.workspaceFolders = [folder("/first"), folder("/second")];
+    const documentUri = { fsPath: '/second/file.ts' };
+    vscodeMock.workspace.workspaceFolders = [folder('/first'), folder('/second')];
     vscodeMock.window.activeTextEditor = { document: { uri: documentUri } };
-    vscodeMock.workspace.getWorkspaceFolder.mockImplementation(() => folder("/second"));
+    vscodeMock.workspace.getWorkspaceFolder.mockImplementation(() => folder('/second'));
     const { launch } = setup();
 
     launch();
 
     expect(vscodeMock.workspace.getWorkspaceFolder).toHaveBeenCalledWith(documentUri);
     const { pty } = vscodeMock.window.createTerminal.mock.calls[0][0];
-    expect((pty as { cwd: string }).cwd).toBe("/second");
+    expect((pty as { cwd: string }).cwd).toBe('/second');
   });
 
-  test("falls back to the first folder when the active file is outside the workspace", () => {
-    vscodeMock.workspace.workspaceFolders = [folder("/first")];
-    vscodeMock.window.activeTextEditor = { document: { uri: { fsPath: "/tmp/file.ts" } } };
+  test('falls back to the first folder when the active file is outside the workspace', () => {
+    vscodeMock.workspace.workspaceFolders = [folder('/first')];
+    vscodeMock.window.activeTextEditor = { document: { uri: { fsPath: '/tmp/file.ts' } } };
     const { launch } = setup();
 
     launch();
 
     const { pty } = vscodeMock.window.createTerminal.mock.calls[0][0];
-    expect((pty as { cwd: string }).cwd).toBe("/first");
+    expect((pty as { cwd: string }).cwd).toBe('/first');
   });
 
-  test("creates and shows an OpenCode terminal", () => {
-    vscodeMock.workspace.workspaceFolders = [folder("/first")];
+  test('creates and shows an OpenCode terminal', () => {
+    vscodeMock.workspace.workspaceFolders = [folder('/first')];
     const { launch, subscriptions } = setup();
 
     launch();
@@ -105,11 +104,11 @@ describe("activate", () => {
     const options = vscodeMock.window.createTerminal.mock.calls[0][0];
     expect(options).toMatchObject({
       iconPath: {
-        dark: { fsPath: join("/ext", "assets", "opencode-dark.svg") },
-        light: { fsPath: join("/ext", "assets", "opencode-light.svg") },
+        dark: { fsPath: join('/ext', 'assets', 'opencode-dark.svg') },
+        light: { fsPath: join('/ext', 'assets', 'opencode-light.svg') },
       },
       location: { viewColumn: vscodeMock.ViewColumn.Active },
-      name: "OpenCode",
+      name: 'OpenCode',
     });
     expect(options.pty).toBeInstanceOf(OpenCodeTerminal);
     expect(subscriptions).toHaveLength(3);
@@ -120,8 +119,8 @@ describe("activate", () => {
     expect(terminal.show.mock.calls).toHaveLength(1);
   });
 
-  test("creates a new terminal on every launch", () => {
-    vscodeMock.workspace.workspaceFolders = [folder("/first")];
+  test('creates a new terminal on every launch', () => {
+    vscodeMock.workspace.workspaceFolders = [folder('/first')];
     const { launch } = setup();
 
     launch();
@@ -133,10 +132,10 @@ describe("activate", () => {
   });
 });
 
-describe("terminal lifecycle", () => {
+describe('terminal lifecycle', () => {
   beforeEach(() => {
     resetMocks();
-    vscodeMock.workspace.workspaceFolders = [folder("/first")];
+    vscodeMock.workspace.workspaceFolders = [folder('/first')];
   });
 
   function launchTerminal(launch: () => void, index: number) {
@@ -150,12 +149,12 @@ describe("terminal lifecycle", () => {
     };
   }
 
-  test("disposes and forgets a terminal when it closes", () => {
+  test('disposes and forgets a terminal when it closes', () => {
     const { launch, subscriptions } = setup();
     const first = launchTerminal(launch, 0);
     const second = launchTerminal(launch, 1);
-    const firstDispose = spyOn(first.pty, "dispose");
-    const secondDispose = spyOn(second.pty, "dispose");
+    const firstDispose = spyOn(first.pty, 'dispose');
+    const secondDispose = spyOn(second.pty, 'dispose');
 
     vscodeMock.window.closeTerminal(first.terminal);
     vscodeMock.window.closeTerminal({});
@@ -172,10 +171,10 @@ describe("terminal lifecycle", () => {
     expect(secondDispose).toHaveBeenCalledTimes(1);
   });
 
-  test("disposes open terminals when the extension is disposed", () => {
+  test('disposes open terminals when the extension is disposed', () => {
     const { launch, subscriptions } = setup();
     const { pty } = launchTerminal(launch, 0);
-    const dispose = spyOn(pty, "dispose");
+    const dispose = spyOn(pty, 'dispose');
 
     for (const subscription of subscriptions as { dispose: () => void }[]) {
       subscription.dispose();
@@ -185,8 +184,8 @@ describe("terminal lifecycle", () => {
   });
 });
 
-describe("deactivate", () => {
-  test("does not throw", () => {
+describe('deactivate', () => {
+  test('does not throw', () => {
     expect(() => deactivate()).not.toThrow();
   });
 });

@@ -1,20 +1,20 @@
-import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { cacheDir, LOCK_MS } from "./config";
+import { cacheDir, LOCK_MS } from './config';
 
 /**
  * One dream per memory folder. The lock is a directory (mkdir is atomic); a headless run writes
  * its pid inside, an interactive /dream leaves it empty and releases it at finish.
  */
 export function lockDir(memory: string): string {
-  return join(cacheDir(memory), "lock");
+  return join(cacheDir(memory), 'lock');
 }
 
 /** The pid of the run holding the lock; null for an interactive /dream or no lock. */
 export function lockOwner(memory: string): number | null {
   try {
-    const pid = Number(readFileSync(join(lockDir(memory), "pid"), "utf8").trim());
+    const pid = Number(readFileSync(join(lockDir(memory), 'pid'), 'utf8').trim());
 
     return Number.isInteger(pid) && pid > 0 ? pid : null;
   } catch {
@@ -29,7 +29,7 @@ export function isAlive(pid: number): boolean {
     return true;
   } catch (error) {
     // EPERM: alive, owned by another user.
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
   }
 }
 
@@ -75,7 +75,7 @@ export function takeLock(memory: string, pid?: number): boolean {
   }
 
   if (pid !== undefined) {
-    writeFileSync(join(lock, "pid"), String(pid));
+    writeFileSync(join(lock, 'pid'), String(pid));
   }
 
   return true;

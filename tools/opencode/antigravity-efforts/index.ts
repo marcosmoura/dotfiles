@@ -6,11 +6,11 @@
 // The tier models stay registered, hidden from the picker, to serve those requests.
 // Type-only import: the IDs below are branded strings, and importing the package
 // at runtime would load it (and its own effect copy) into the shared server.
-import type { Model, Plugin } from "@opencode/plugin";
+import type { Model, Plugin } from '@opencode/plugin';
 
-const PROVIDER = "google";
-const TIERS = ["low", "medium", "high", "xhigh"] as const;
-const DEFAULT_TIER = "medium";
+const PROVIDER = 'google';
+const TIERS = ['low', 'medium', 'high', 'xhigh'] as const;
+const DEFAULT_TIER = 'medium';
 const TIER_ID = /^(antigravity-.+)-(low|medium|high|xhigh)$/;
 
 type Tier = (typeof TIERS)[number];
@@ -23,17 +23,20 @@ export function findFamilies(ids: Iterable<string>): Families {
   const found = new Map<string, Set<Tier>>();
   for (const id of ids) {
     const match = TIER_ID.exec(id);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const [, base, tier] = match as unknown as [string, string, Tier];
     found.set(base, (found.get(base) ?? new Set()).add(tier));
   }
   const families: Families = new Map();
   for (const [base, tiers] of found) {
-    if (tiers.size > 1)
+    if (tiers.size > 1) {
       families.set(
         base,
         TIERS.filter((tier) => tiers.has(tier)),
       );
+    }
   }
   return families;
 }
@@ -41,8 +44,8 @@ export function findFamilies(ids: Iterable<string>): Families {
 /** "Gemini 4 Neon (High) (Antigravity)" or "Gemini 4 Neon - High" to "Gemini 4 Neon". */
 export function familyName(tierName: string): string {
   return tierName
-    .replace(/ \(Antigravity\)$/, "")
-    .replace(/ (\((low|medium|high|xhigh)\)|- (low|medium|high|xhigh))$/i, "");
+    .replace(/ \(Antigravity\)$/, '')
+    .replace(/ (\((low|medium|high|xhigh)\)|- (low|medium|high|xhigh))$/i, '');
 }
 
 /** The tier model that serves a request for `base` with `variant`. */
@@ -53,7 +56,7 @@ export function tierModel(base: string, tiers: Tier[], variant: string | undefin
 }
 
 export default {
-  id: "dotfiles.antigravity-efforts",
+  id: 'dotfiles.antigravity-efforts',
   async setup(ctx: Plugin.Context) {
     let families: Families = new Map();
 
@@ -71,10 +74,14 @@ export default {
       const folded: Families = new Map();
       for (const [base, tiers] of findFamilies(enabled)) {
         // Never shadow a real, servable model that already has the folded ID.
-        if (enabled.has(base)) continue;
+        if (enabled.has(base)) {
+          continue;
+        }
         const pick = tiers.includes(DEFAULT_TIER) ? DEFAULT_TIER : tiers[0];
         const template = models.find((model) => String(model.id) === `${base}-${pick}`);
-        if (!template) continue;
+        if (!template) {
+          continue;
+        }
         folded.set(base, tiers);
         editor.update(PROVIDER, base, (model) => {
           Object.assign(model, structuredClone(template), {
@@ -94,10 +101,12 @@ export default {
     });
 
     await ctx.session.hook(
-      "experimental.model.resolve",
+      'experimental.model.resolve',
       (event) => {
         const tiers = families.get(String(event.model.id));
-        if (!tiers) return;
+        if (!tiers) {
+          return;
+        }
         // The tier model has no variants of its own, so the variant is dropped.
         event.model = {
           providerID: event.model.providerID,

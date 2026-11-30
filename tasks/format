@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Format every shell file in place with shfmt"
+#MISE description="Format in place: shell files with shfmt, supported files with oxfmt"
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-need shfmt
+need shfmt oxfmt
 cd "$ROOT"
 
 files=()
@@ -16,4 +16,8 @@ done
 # Options come from .editorconfig. -l prints the files it rewrites.
 step "shfmt: ${#files[@]} files"
 shfmt -l -w "${files[@]}"
+
+# Options come from .oxfmtrc.json
+step "oxfmt"
+oxfmt .
 ok "formatted"

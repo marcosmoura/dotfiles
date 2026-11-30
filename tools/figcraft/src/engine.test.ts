@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, describe, expect, test } from 'bun:test';
+import { readdirSync } from 'node:fs';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { buildArchive, entryBytes, readArchive } from "./archive";
-import { readRegistry } from "./clients";
-import { firstIdOf, readNextId } from "./document";
+import { buildArchive, entryBytes, readArchive } from './archive';
+import { readRegistry } from './clients';
+import { firstIdOf, readNextId } from './document';
 import {
   createLiveEngine,
   createSessionEngine,
@@ -14,80 +14,80 @@ import {
   shortError,
   withoutFirstStep,
   type LiveDependencies,
-} from "./engine";
-import { testConfig } from "./testing";
+} from './engine';
+import { testConfig } from './testing';
 
-describe("parseRunOutput", () => {
-  test("collects one step per result line and ignores other output", () => {
+describe('parseRunOutput', () => {
+  test('collects one step per result line and ignores other output', () => {
     const stdout = [
       '{"command":"node.create","ok":true,"result":{"id":5},"step":0}',
       '{"command":"node.get","ok":true,"result":{"id":5,"name":"A"},"step":1}',
-      "wrote /tmp/out.figcraft",
-    ].join("\n");
+      'wrote /tmp/out.figcraft',
+    ].join('\n');
 
-    expect(parseRunOutput(stdout, "", 0)).toEqual({
+    expect(parseRunOutput(stdout, '', 0)).toEqual({
       ok: true,
       steps: [
-        { command: "node.create", result: { id: 5 } },
-        { command: "node.get", result: { id: 5, name: "A" } },
+        { command: 'node.create', result: { id: 5 } },
+        { command: 'node.get', result: { id: 5, name: 'A' } },
       ],
     });
   });
 
-  test("reports the failing step", () => {
+  test('reports the failing step', () => {
     const stdout =
       '{"command":"variable.bind","error":"no such variable","ok":false,"rolledBack":true,"step":4}\n' +
-      "error: step 4 (variable.bind) failed: no such variable";
+      'error: step 4 (variable.bind) failed: no such variable';
 
-    expect(parseRunOutput(stdout, "", 1)).toEqual({
+    expect(parseRunOutput(stdout, '', 1)).toEqual({
       ok: false,
-      error: "no such variable",
+      error: 'no such variable',
       failedStep: 4,
     });
   });
 
-  test("falls back to stderr when the process fails without a step", () => {
-    expect(parseRunOutput("", "error: cannot open file\n", 2)).toEqual({
+  test('falls back to stderr when the process fails without a step', () => {
+    expect(parseRunOutput('', 'error: cannot open file\n', 2)).toEqual({
       ok: false,
-      error: "error: cannot open file",
+      error: 'error: cannot open file',
       failedStep: null,
     });
   });
 
-  test("shortens long errors", () => {
-    expect(shortError("x".repeat(5_000)).length).toBeLessThan(3_100);
+  test('shortens long errors', () => {
+    expect(shortError('x'.repeat(5_000)).length).toBeLessThan(3_100);
   });
 });
 
-describe("withoutFirstStep", () => {
-  test("hides the branch.open step from the caller", () => {
+describe('withoutFirstStep', () => {
+  test('hides the branch.open step from the caller', () => {
     expect(
       withoutFirstStep({
         ok: true,
         steps: [
-          { command: "branch.open", result: { index: 1 } },
-          { command: "node.create", result: { id: 4398046511105 } },
+          { command: 'branch.open', result: { index: 1 } },
+          { command: 'node.create', result: { id: 4398046511105 } },
         ],
       }),
-    ).toEqual({ ok: true, steps: [{ command: "node.create", result: { id: 4398046511105 } }] });
+    ).toEqual({ ok: true, steps: [{ command: 'node.create', result: { id: 4398046511105 } }] });
   });
 
   test("renumbers a failure in the caller's commands", () => {
     expect(
       withoutFirstStep({
         ok: false,
-        error: "invalid parameters for `node.set`: step 2: unknown properties: nope",
+        error: 'invalid parameters for `node.set`: step 2: unknown properties: nope',
         failedStep: 2,
       }),
     ).toEqual({
       ok: false,
-      error: "invalid parameters for `node.set`: step 1: unknown properties: nope",
+      error: 'invalid parameters for `node.set`: step 1: unknown properties: nope',
       failedStep: 1,
     });
   });
 
-  test("reports a failing branch.open without a step", () => {
-    const error = "invalid parameters for `branch.open`: step 0: no branch `nope`";
+  test('reports a failing branch.open without a step', () => {
+    const error = 'invalid parameters for `branch.open`: step 0: no branch `nope`';
 
     expect(withoutFirstStep({ ok: false, error, failedStep: 0 })).toEqual({
       ok: false,
@@ -97,8 +97,8 @@ describe("withoutFirstStep", () => {
   });
 });
 
-describe("session engine on a branch copy", () => {
-  let directory = "";
+describe('session engine on a branch copy', () => {
+  let directory = '';
 
   afterEach(async () => {
     if (directory) {
@@ -107,14 +107,14 @@ describe("session engine on a branch copy", () => {
   });
 
   const copyArchive = (thumbnail: string) =>
-    buildArchive("copy", [
+    buildArchive('copy', [
       {
-        name: "document.json",
+        name: 'document.json',
         data: new TextEncoder().encode('{"next_id":5,"nodes":{},"imageIndex":[{"hash":"abc"}]}'),
-        method: "deflate",
+        method: 'deflate',
       },
-      { name: "images/abc", data: new TextEncoder().encode("png bytes"), method: "stored" },
-      { name: "thumbnail.png", data: new TextEncoder().encode(thumbnail), method: "stored" },
+      { name: 'images/abc', data: new TextEncoder().encode('png bytes'), method: 'stored' },
+      { name: 'thumbnail.png', data: new TextEncoder().encode(thumbnail), method: 'stored' },
     ]);
 
   /**
@@ -122,11 +122,11 @@ describe("session engine on a branch copy", () => {
    * tool calls. Its save_file leaves the container as it was built.
    */
   async function fakeCli(): Promise<{ bin: string; calls: string }> {
-    directory = await mkdtemp(join(tmpdir(), "figkit-session-"));
+    directory = await mkdtemp(join(tmpdir(), 'figkit-session-'));
 
-    const bin = join(directory, "fake-cli");
-    const calls = join(directory, "calls.log");
-    const archive = JSON.stringify(join(import.meta.dir, "archive.ts"));
+    const bin = join(directory, 'fake-cli');
+    const calls = join(directory, 'calls.log');
+    const archive = JSON.stringify(join(import.meta.dir, 'archive.ts'));
 
     await Bun.write(
       bin,
@@ -172,38 +172,38 @@ for await (const chunk of Bun.stdin.stream()) {
   type Call = { name: string; path?: string; command?: string; id?: string };
 
   const readCalls = async (calls: string): Promise<Call[]> =>
-    (await readFile(calls, "utf8"))
+    (await readFile(calls, 'utf8'))
       .trim()
-      .split("\n")
+      .split('\n')
       .map((line) => JSON.parse(line) as Call);
 
-  test("opens the copy as a branch tab, saves the container and writes the copy from it", async () => {
+  test('opens the copy as a branch tab, saves the container and writes the copy from it', async () => {
     const { bin, calls } = await fakeCli();
-    const file = join(directory, "copy.figcraft");
-    const commonDir = join(directory, "git");
-    const tempDir = join(directory, "tmp");
+    const file = join(directory, 'copy.figcraft');
+    const commonDir = join(directory, 'git');
+    const tempDir = join(directory, 'tmp');
     const config = testConfig({ figcraftBin: bin, tempDir });
-    const containers = () => readdirSync(tempDir).filter((name) => name.startsWith("container-"));
+    const containers = () => readdirSync(tempDir).filter((name) => name.startsWith('container-'));
 
-    await writeFile(file, copyArchive("thumb 1"));
+    await writeFile(file, copyArchive('thumb 1'));
 
     const engine = createSessionEngine(
       config,
       file,
-      () => Bun.spawn([bin, "mcp"], { stdin: "pipe", stdout: "pipe", stderr: "inherit" }),
-      { branch: "feat/x", commonDir, mainFile: null },
+      () => Bun.spawn([bin, 'mcp'], { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }),
+      { branch: 'feat/x', commonDir, mainFile: null },
     );
 
     try {
       // A read before the first write opens the copy as a plain file and claims nothing.
-      expect((await engine.run([{ command: "node.get" }], { write: false })).ok).toBe(true);
+      expect((await engine.run([{ command: 'node.get' }], { write: false })).ok).toBe(true);
       expect(await readRegistry(commonDir)).toBeNull();
 
-      expect(await engine.run([{ command: "node.create" }], { write: true })).toEqual({
+      expect(await engine.run([{ command: 'node.create' }], { write: true })).toEqual({
         ok: true,
-        steps: [{ command: "node.create", result: { id: 1 } }],
+        steps: [{ command: 'node.create', result: { id: 1 } }],
       });
-      expect(await engine.run([{ command: "node.create" }], { write: true })).toMatchObject({
+      expect(await engine.run([{ command: 'node.create' }], { write: true })).toMatchObject({
         ok: true,
       });
 
@@ -215,59 +215,59 @@ for await (const chunk of Bun.stdin.stream()) {
       const containerPath = join(tempDir, container as string);
 
       expect(log).toEqual([
-        { name: "open_file", path: file },
-        { name: "batch", command: "node.get" },
-        { name: "run_command", command: "doc.list" },
-        { name: "open_file", path: containerPath },
-        { name: "run_command", command: "branch.open", id: expect.any(String) },
-        { name: "batch", command: "node.create" },
-        { name: "save_file", path: containerPath },
-        { name: "batch", command: "node.create" },
-        { name: "save_file", path: containerPath },
+        { name: 'open_file', path: file },
+        { name: 'batch', command: 'node.get' },
+        { name: 'run_command', command: 'doc.list' },
+        { name: 'open_file', path: containerPath },
+        { name: 'run_command', command: 'branch.open', id: expect.any(String) },
+        { name: 'batch', command: 'node.create' },
+        { name: 'save_file', path: containerPath },
+        { name: 'batch', command: 'node.create' },
+        { name: 'save_file', path: containerPath },
       ]);
       expect(container).toContain(log[4]?.id as string);
 
       const written = await readArchive(file);
 
       expect(written.entries.map((entry) => entry.name)).toEqual([
-        "document.json",
-        "images/abc",
-        "thumbnail.png",
+        'document.json',
+        'images/abc',
+        'thumbnail.png',
       ]);
-      expect(readNextId(entryBytes(written, "document.json"))).toBe(firstIdOf(1024));
-      expect(new TextDecoder().decode(entryBytes(written, "thumbnail.png"))).toBe("thumb 1");
-      expect((await readRegistry(commonDir))?.owners).toEqual({ "1024": "feat/x" });
+      expect(readNextId(entryBytes(written, 'document.json'))).toBe(firstIdOf(1024));
+      expect(new TextDecoder().decode(entryBytes(written, 'thumbnail.png'))).toBe('thumb 1');
+      expect((await readRegistry(commonDir))?.owners).toEqual({ '1024': 'feat/x' });
 
       // A failed batch saves nothing, and the copy stays as it was.
       const before = await readFile(file);
 
-      expect(await engine.run([{ command: "boom" }], { write: true })).toEqual({
+      expect(await engine.run([{ command: 'boom' }], { write: true })).toEqual({
         ok: false,
-        error: "step 0 (boom) failed: no such command",
+        error: 'step 0 (boom) failed: no such command',
         failedStep: 0,
       });
       expect(await readFile(file)).toEqual(before);
 
       // Someone else writes the copy: the session starts again from it, in a new container.
       await Bun.sleep(5);
-      await writeFile(file, copyArchive("thumb 2, longer"));
-      await engine.run([{ command: "node.create" }], { write: true });
+      await writeFile(file, copyArchive('thumb 2, longer'));
+      await engine.run([{ command: 'node.create' }], { write: true });
 
       log = (await readCalls(calls)).slice(9);
 
       expect(log.map((entry) => entry.name)).toEqual([
-        "batch",
-        "open_file",
-        "run_command",
-        "batch",
-        "save_file",
+        'batch',
+        'open_file',
+        'run_command',
+        'batch',
+        'save_file',
       ]);
       expect(log[1]?.path).not.toBe(containerPath);
       expect(containers()).toHaveLength(1);
       // The copy was replaced by one with a plain counter, so it gets a new range.
       expect((await readRegistry(commonDir))?.owners).toEqual({
-        "1024": "feat/x",
-        "1025": "feat/x",
+        '1024': 'feat/x',
+        '1025': 'feat/x',
       });
     } finally {
       await engine.close();
@@ -277,8 +277,8 @@ for await (const chunk of Bun.stdin.stream()) {
   });
 });
 
-describe("live engine", () => {
-  let directory = "";
+describe('live engine', () => {
+  let directory = '';
 
   afterEach(async () => {
     if (directory) {
@@ -288,10 +288,10 @@ describe("live engine", () => {
 
   /** A stand-in for `figcraft-cli mcp --attach` that records the tool calls it receives. */
   async function fakeApp(): Promise<{ deps: LiveDependencies; calls: string }> {
-    directory = await mkdtemp(join(tmpdir(), "figkit-live-"));
+    directory = await mkdtemp(join(tmpdir(), 'figkit-live-'));
 
-    const bin = join(directory, "fake-cli");
-    const calls = join(directory, "calls.log");
+    const bin = join(directory, 'fake-cli');
+    const calls = join(directory, 'calls.log');
 
     await Bun.write(
       bin,
@@ -326,20 +326,20 @@ for await (const chunk of Bun.stdin.stream()) {
       deps: {
         resolvePort: async () => 47_800,
         acquireLock: async () => ({ release: async () => {} }),
-        spawn: () => Bun.spawn([bin], { stdin: "pipe", stdout: "pipe", stderr: "inherit" }),
+        spawn: () => Bun.spawn([bin], { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }),
       },
     };
   }
 
-  test("opens the project file, runs a batch and saves after a write", async () => {
+  test('opens the project file, runs a batch and saves after a write', async () => {
     const { deps, calls } = await fakeApp();
-    const engine = await createLiveEngine(testConfig(), "/project.figcraft", deps);
+    const engine = await createLiveEngine(testConfig(), '/project.figcraft', deps);
 
     try {
       const result = await engine.run(
         [
-          { command: "node.create", params: {} },
-          { command: "node.set", params: {} },
+          { command: 'node.create', params: {} },
+          { command: 'node.set', params: {} },
         ],
         { write: true },
       );
@@ -347,49 +347,49 @@ for await (const chunk of Bun.stdin.stream()) {
       expect(result).toEqual({
         ok: true,
         steps: [
-          { command: "node.create", result: { id: 1 } },
-          { command: "node.set", result: { id: 2 } },
+          { command: 'node.create', result: { id: 1 } },
+          { command: 'node.set', result: { id: 2 } },
         ],
       });
 
-      await engine.run([{ command: "node.get", params: {} }], { write: false });
+      await engine.run([{ command: 'node.get', params: {} }], { write: false });
 
-      expect((await Bun.file(calls).text()).trim().split("\n")).toEqual([
-        "run_command",
-        "open_file",
-        "batch",
-        "save_file",
-        "batch",
+      expect((await Bun.file(calls).text()).trim().split('\n')).toEqual([
+        'run_command',
+        'open_file',
+        'batch',
+        'save_file',
+        'batch',
       ]);
     } finally {
       await engine.close();
     }
   });
 
-  test("reports a rejected batch without saving", async () => {
+  test('reports a rejected batch without saving', async () => {
     const { deps, calls } = await fakeApp();
-    const engine = await createLiveEngine(testConfig(), "/project.figcraft", deps);
+    const engine = await createLiveEngine(testConfig(), '/project.figcraft', deps);
 
     try {
-      expect(await engine.run([{ command: "boom" }], { write: true })).toEqual({
+      expect(await engine.run([{ command: 'boom' }], { write: true })).toEqual({
         ok: false,
-        error: "step 0 (boom) failed: no such command",
+        error: 'step 0 (boom) failed: no such command',
         failedStep: 0,
       });
-      expect(await Bun.file(calls).text()).not.toContain("save_file");
+      expect(await Bun.file(calls).text()).not.toContain('save_file');
     } finally {
       await engine.close();
     }
   });
 
-  test("refuses to start without a control channel or the lock", async () => {
+  test('refuses to start without a control channel or the lock', async () => {
     const { deps } = await fakeApp();
 
     await expect(
-      createLiveEngine(testConfig(), "/p.figcraft", { ...deps, resolvePort: async () => null }),
+      createLiveEngine(testConfig(), '/p.figcraft', { ...deps, resolvePort: async () => null }),
     ).rejects.toThrow(/no reachable control channel/);
     await expect(
-      createLiveEngine(testConfig(), "/p.figcraft", { ...deps, acquireLock: async () => null }),
+      createLiveEngine(testConfig(), '/p.figcraft', { ...deps, acquireLock: async () => null }),
     ).rejects.toThrow(/already attached/);
   });
 });

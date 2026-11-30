@@ -1,0 +1,38 @@
+{
+  "ignorePatterns": [
+    "**/.turbo/**",
+    "**/coverage/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/playwright-report/**",
+    "**/target/**",
+    "**/test-results/**",
+    "**/*.xcodeproj/**",
+    "**/DerivedData/**",
+    ".worktrees/**",
+    "**/bun.lock",
+    "**/pnpm-lock.yaml",
+    "**/pnpm-workspace.yaml",
+    "home/.claude/settings.json",
+    "home/.config/homebrew/trust.json",
+    "home/.config/linearmouse/linearmouse.json",
+    "home/.config/nvim/lazy-lock.json",
+    "home/.config/opencode/tui-preferences.jsonc"
+  ],
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": true,
+  "sortImports": {
+    "groups": [
+      ["type-builtin", "value-builtin"],
+      ["type-external", "value-external"],
+      ["type-internal", "value-internal"],
+      ["type-parent", "value-parent"],
+      ["type-sibling", "value-sibling", "type-index", "value-index"],
+      "unknown"
+    ]
+  },
+  "sortPackageJson": true,
+  "tabWidth": 2,
+  "trailingComma": "all"
+}

@@ -4,4 +4,4 @@ prompt: enabled
 aliases:
   co: pr checkout
   go: pr checkout
-version: "1"
+version: '1'

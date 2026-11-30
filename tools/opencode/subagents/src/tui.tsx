@@ -1,8 +1,9 @@
 // A sidebar section listing the subagents of the session on one timeline, three lines each: its
 // status, title and clock; its run on the shared time axis; its agent, model and variant, with how
 // full its context is at the line's end. A click on a lane opens that subagent's session.
-import { Plugin, usePlugin } from "@opencode/plugin/tui";
-import { createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js";
+import { Plugin, usePlugin } from '@opencode/plugin/tui';
+import { createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from 'solid-js';
+
 import {
   axisEnd,
   contextOf,
@@ -16,16 +17,16 @@ import {
   tally,
   treeOrder,
   type Status,
-} from "./timeline.js";
+} from './timeline.js';
 
 /** Room for a clock up to `9:59:59`. */
 const CLOCK = 7;
 /** The glyph column: the glyph and a space. */
 const GLYPH_W = 2;
-const GLYPH: Record<Status, string> = { running: "◐", done: "✓", failed: "✕", stopped: "■" };
+const GLYPH: Record<Status, string> = { running: '◐', done: '✓', failed: '✕', stopped: '■' };
 
 type Context = ReturnType<typeof usePlugin>;
-type SessionInfo = NonNullable<ReturnType<Context["data"]["session"]["get"]>>;
+type SessionInfo = NonNullable<ReturnType<Context['data']['session']['get']>>;
 /** The store accepts `children`, which the plugin's `Data` type leaves out. */
 type SyncWithChildren = (sessionID: string, options?: { children?: boolean }) => Promise<void>;
 
@@ -43,11 +44,11 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
   const context = usePlugin();
   const theme = context.theme;
   const tone = (status: Status) =>
-    status === "running"
+    status === 'running'
       ? theme.text.feedback.warning.base
-      : status === "done"
+      : status === 'done'
         ? theme.text.feedback.success.base
-        : status === "failed"
+        : status === 'failed'
           ? theme.text.feedback.error.base
           : theme.text.muted;
 
@@ -84,13 +85,17 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
         context.data.session.message.sync(session.id).catch(() => {});
         dirs.add(session.location.directory);
       }
-      for (const directory of dirs) context.data.location.model.sync({ directory }).catch(() => {});
+      for (const directory of dirs) {
+        context.data.location.model.sync({ directory }).catch(() => {});
+      }
     });
   });
 
   const modelName = (session: SessionInfo) => {
     const ref = session.model;
-    if (!ref) return "";
+    if (!ref) {
+      return '';
+    }
     const info = (context.data.location.model.list(session.location) ?? []).find(
       (m) => m.providerID === ref.providerID && (m.modelID === ref.id || m.id === ref.id),
     );
@@ -100,16 +105,16 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
   const agents = createMemo((): Agent[] => {
     let top = 0;
     return children().map(({ session: s, depth }) => {
-      const status = statusOf(s, context.data.session.status(s.id) === "running");
-      const title = s.title ?? s.agent ?? "subagent";
+      const status = statusOf(s, context.data.session.status(s.id) === 'running');
+      const title = s.title ?? s.agent ?? 'subagent';
       return {
         id: s.id,
-        label: depth === 0 ? `${++top}: ${title}` : `${"  ".repeat(depth - 1)}↳ ${title}`,
+        label: depth === 0 ? `${++top}: ${title}` : `${'  '.repeat(depth - 1)}↳ ${title}`,
         status,
         // A resumed subagent's lane and clock show its latest run, not the idle time before it.
         start: s.time.busy ?? s.time.created,
         end: endOf(s, status),
-        meta: [s.agent, modelName(s), s.model?.variant].filter(Boolean).join(" · "),
+        meta: [s.agent, modelName(s), s.model?.variant].filter(Boolean).join(' · '),
         context: contextOf(context.data.session.message.list(s.id)),
       };
     });
@@ -118,9 +123,11 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
   // The clocks and the timeline's right edge move only while something runs; at rest the axis
   // ends where the last subagent did, so a finished timeline holds still.
   const [now, setNow] = createSignal(Date.now());
-  const anyRunning = createMemo(() => agents().some((a) => a.status === "running"));
+  const anyRunning = createMemo(() => agents().some((a) => a.status === 'running'));
   createEffect(() => {
-    if (!anyRunning()) return;
+    if (!anyRunning()) {
+      return;
+    }
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     onCleanup(() => clearInterval(timer));
@@ -135,7 +142,7 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
     return lanes(list, anyRunning() ? now() : axisEnd(list), laneW());
   });
   const counts = createMemo(() => tally(agents()));
-  const dot = () => <span style={{ fg: theme.text.faint }}>{" · "}</span>;
+  const dot = () => <span style={{ fg: theme.text.faint }}>{' · '}</span>;
 
   return (
     <box
@@ -148,21 +155,21 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
     >
       {/* Drawn like the host's own sidebar headers (Todo, MCP). */}
       <box flexDirection="row" gap={1} onMouseDown={() => props.toggle()}>
-        <text fg={theme.text.base}>{props.open() ? "▼" : "▶"}</text>
+        <text fg={theme.text.base}>{props.open() ? '▼' : '▶'}</text>
         <text fg={theme.text.base}>
           <b>Subagents</b>
         </text>
       </box>
       {/* The stopped count goes without its word: with it, the line outgrows the sidebar. */}
       <text wrapMode="none">
-        <span style={{ fg: tone("running") }}>{`● ${counts().run} run`}</span>
+        <span style={{ fg: tone('running') }}>{`● ${counts().run} run`}</span>
         {dot()}
-        <span style={{ fg: tone("done") }}>{`✓ ${counts().done} done`}</span>
+        <span style={{ fg: tone('done') }}>{`✓ ${counts().done} done`}</span>
         {dot()}
-        <span style={{ fg: tone("failed") }}>{`✕ ${counts().err} errors`}</span>
+        <span style={{ fg: tone('failed') }}>{`✕ ${counts().err} errors`}</span>
         <Show when={counts().stopped > 0}>
           {dot()}
-          <span style={{ fg: tone("stopped") }}>{`■ ${counts().stopped}`}</span>
+          <span style={{ fg: tone('stopped') }}>{`■ ${counts().stopped}`}</span>
         </Show>
       </text>
       <Show when={props.open() && agents().length === 0}>
@@ -176,7 +183,7 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
             return (
               <box
                 flexDirection="column"
-                onMouseUp={() => context.ui.router.navigate({ type: "session", sessionID: a().id })}
+                onMouseUp={() => context.ui.router.navigate({ type: 'session', sessionID: a().id })}
               >
                 <box flexDirection="row">
                   <text fg={tone(a().status)} width={GLYPH_W} flexShrink={0}>
@@ -202,9 +209,9 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
                 </box>
                 <box flexDirection="row" paddingLeft={GLYPH_W}>
                   <text flexShrink={0} wrapMode="none">
-                    <span style={{ fg: theme.text.faint }}>{"·".repeat(lane().before)}</span>
-                    <span style={{ fg: tone(a().status) }}>{"━".repeat(lane().bar)}</span>
-                    <span style={{ fg: theme.text.faint }}>{"·".repeat(lane().after)}</span>
+                    <span style={{ fg: theme.text.faint }}>{'·'.repeat(lane().before)}</span>
+                    <span style={{ fg: tone(a().status) }}>{'━'.repeat(lane().bar)}</span>
+                    <span style={{ fg: theme.text.faint }}>{'·'.repeat(lane().after)}</span>
                   </text>
                 </box>
                 <box flexDirection="row" paddingLeft={GLYPH_W}>
@@ -234,12 +241,12 @@ function Subagents(props: { sessionID: string; open: () => boolean; toggle: () =
 }
 
 export default Plugin.define({
-  id: "dotfiles.subagents.tui",
+  id: 'dotfiles.subagents.tui',
   setup(context) {
-    const [state, updateState] = context.storage.store("state", { initial: { open: true } });
+    const [state, updateState] = context.storage.store('state', { initial: { open: true } });
 
     return context.ui.slot({
-      append: "sidebar.content",
+      append: 'sidebar.content',
       render: (props) => (
         <Subagents
           sessionID={props.sessionID}

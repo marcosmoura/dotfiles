@@ -20,7 +20,7 @@ The repo must live at `~/Projects/dotfiles`: configs under `home/` hard-code tha
 
 Run with `mise run <name>`; `mise tasks` lists them. `install` runs `link`, `identity`, `macos`,
 `brew`, `shell`, `packages`, `tools` and `agents` in that order (see `mise.toml`) and stops at the
-first failure. `doctor` and `lint` change nothing; `format` rewrites shell files in place.
+first failure. `doctor` and `lint` change nothing; `format` rewrites files in place.
 
 Every file in `tasks/` except `lib.sh` must:
 
@@ -48,8 +48,8 @@ relied on.
 ## Validation
 
 ```bash
-mise run lint     # every shell file in the repo, see below
-mise run format   # shfmt, in place
+mise run lint     # shell files, then oxfmt --check and oxlint, see below
+mise run format   # shfmt and oxfmt, in place
 mise run doctor   # links, git identity, ~/.secrets, login shell, Brewfile
 ```
 
@@ -62,6 +62,10 @@ name, zsh by living in `home/.config/zsh` or being `.zshrc`/`.zprofile`. It runs
 | `/bin/bash -n` | bash | nothing; it is bash 3.2, which runs `bootstrap.sh` on a new Mac                   |
 | `zsh -n`       | zsh  | nothing; shellcheck cannot read zsh                                               |
 | `shfmt -d`     | both | `.editorconfig` for `bootstrap.sh` and `tasks/`, `home/.editorconfig` for `home/` |
+
+After the shell checks, `lint` runs `oxfmt --check .` (configured in `.oxfmtrc.json`) and
+`oxlint .` (configured in `.oxlintrc.json`) over the whole repo. `format` runs `oxfmt .` after
+shfmt. Both tools are pinned in `home/.config/mise/config.toml`.
 
 `home/.editorconfig` is a root (it is `~/.editorconfig`), so the repo's own `.editorconfig` never
 applies under `home/`. shfmt settings for the zsh config live in the former. shfmt writes zsh's

@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawn } from 'node:child_process';
 
-import { AGENT_TIMEOUT_MS, MARK, memoryDir, settings, SKILL } from "./config";
-import { releaseLock, takeLock, touchLock } from "./lock";
-import { dreamSince, finish, prepare, type Workspace } from "./memory";
-import { listSessions } from "./sessions";
+import { AGENT_TIMEOUT_MS, MARK, memoryDir, settings, SKILL } from './config';
+import { releaseLock, takeLock, touchLock } from './lock';
+import { dreamSince, finish, prepare, type Workspace } from './memory';
+import { listSessions } from './sessions';
 
 export type Agent = (workspace: Workspace) => string[];
 
@@ -19,7 +19,7 @@ export function prompt({ work, digests }: Workspace): string {
     `${MARK} Follow the instructions in ${SKILL} as a HEADLESS dream. ` +
     `Working copy of the memory to edit: ${work}. Session digests to read: ${digests}. ` +
     `Edit only files inside ${work}. Do not run git. Finish by writing ${work}/DREAM_REPORT.md. ` +
-    "Ask nothing; nobody is watching."
+    'Ask nothing; nobody is watching.'
   );
 }
 
@@ -28,26 +28,26 @@ export function claudeAgent(workspace: Workspace): string[] {
   const { model, effort } = settings();
 
   return [
-    "claude",
-    "-p",
+    'claude',
+    '-p',
     prompt(workspace),
-    "--model",
+    '--model',
     model,
-    "--effort",
+    '--effort',
     effort,
-    "--no-session-persistence",
-    "--permission-mode",
-    "default",
-    "--add-dir",
+    '--no-session-persistence',
+    '--permission-mode',
+    'default',
+    '--add-dir',
     workspace.work,
     workspace.digests,
-    "--allowedTools",
-    "Read",
-    "Glob",
-    "Grep",
+    '--allowedTools',
+    'Read',
+    'Glob',
+    'Grep',
     // `//` starts an absolute path in a permission rule.
     `Edit(/${workspace.work}/**)`,
-    "Bash(ls:*)",
+    'Bash(ls:*)',
   ];
 }
 
@@ -64,7 +64,7 @@ export async function run(
   const memory = memoryDir(cwd, transcript);
 
   if (!takeLock(memory, process.pid)) {
-    log("dream: another dream is running for this memory.");
+    log('dream: another dream is running for this memory.');
 
     return 0;
   }
@@ -87,7 +87,7 @@ export async function run(
 
     const outcome = await runAgent(argv, workspace.work, timeoutMs);
 
-    if (outcome === "timeout") {
+    if (outcome === 'timeout') {
       const limit =
         timeoutMs >= 60_000
           ? `${Math.round(timeoutMs / 60_000)} minutes`
@@ -96,9 +96,9 @@ export async function run(
       log(`dream: the agent ran past ${limit}; stopped it.`);
     }
 
-    if (outcome === "signal") {
+    if (outcome === 'signal') {
       // The dream stays abandoned: apply parks or drops whatever it left.
-      log("dream: stopped by a signal.");
+      log('dream: stopped by a signal.');
 
       return 1;
     }
@@ -111,10 +111,10 @@ export async function run(
   }
 }
 
-type Outcome = "done" | "timeout" | "signal";
+type Outcome = 'done' | 'timeout' | 'signal';
 
 /** The agent has its own process group, so these never reach it: pass them on as a kill. */
-const SIGNALS = ["SIGTERM", "SIGHUP", "SIGINT"] as const;
+const SIGNALS = ['SIGTERM', 'SIGHUP', 'SIGINT'] as const;
 
 /**
  * Runs the agent in its own process group, so it can be stopped whole when it runs too long or
@@ -124,31 +124,31 @@ function runAgent(command: string[], cwd: string, timeoutMs: number): Promise<Ou
   const [file, ...args] = command;
 
   if (!file) {
-    return Promise.resolve("done");
+    return Promise.resolve('done');
   }
 
   return new Promise((resolve) => {
     const child = spawn(file, args, {
       cwd,
       detached: true,
-      stdio: ["ignore", "inherit", "inherit"],
-      env: { ...process.env, DREAM_RUNNING: "1" },
+      stdio: ['ignore', 'inherit', 'inherit'],
+      env: { ...process.env, DREAM_RUNNING: '1' },
     });
-    let outcome: Outcome = "done";
+    let outcome: Outcome = 'done';
 
     const stop = (reason: Outcome): void => {
       outcome = reason;
 
       if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
         try {
-          process.kill(-child.pid, "SIGKILL");
+          process.kill(-child.pid, 'SIGKILL');
         } catch {
           // Already gone.
         }
       }
     };
-    const onSignal = (): void => stop("signal");
-    const timer = setTimeout(() => stop("timeout"), timeoutMs);
+    const onSignal = (): void => stop('signal');
+    const timer = setTimeout(() => stop('timeout'), timeoutMs);
 
     for (const signal of SIGNALS) {
       process.once(signal, onSignal);
@@ -164,10 +164,10 @@ function runAgent(command: string[], cwd: string, timeoutMs: number): Promise<Ou
       resolve(outcome);
     };
 
-    child.once("error", (error) => {
+    child.once('error', (error) => {
       console.error(`dream: could not start ${file}: ${error.message}`);
       done();
     });
-    child.once("exit", done);
+    child.once('exit', done);
   });
 }

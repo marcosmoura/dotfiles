@@ -1,8 +1,8 @@
-import { chmodSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
-import * as vscode from "vscode";
-import * as pty from "node-pty";
+import * as pty from 'node-pty';
+import * as vscode from 'vscode';
 
 type OpenCodeTerminalOptions = {
   cwd: string;
@@ -30,7 +30,7 @@ const OSC_TITLE_TAIL_RE = /\x1b(?:\](?:[02](?:;[^\x07\x1b]*\x1b?)?)?)?$/;
 const MAX_TITLE_BUFFER = 4096;
 
 export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposable {
-  readonly title = "OpenCode";
+  readonly title = 'OpenCode';
 
   private readonly changeNameEmitter = new vscode.EventEmitter<string>();
   private readonly closeEmitter = new vscode.EventEmitter<void | number>();
@@ -41,7 +41,7 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
   private currentTitle = this.title;
   private disposed = false;
   private isOpen = false;
-  private titleBuffer = "";
+  private titleBuffer = '';
   private ptyProcess?: pty.IPty;
 
   constructor(options: OpenCodeTerminalOptions) {
@@ -71,14 +71,14 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
     try {
       ensureNodePtyHelperExecutable();
 
-      this.ptyProcess = pty.spawn("opencode2", [], {
+      this.ptyProcess = pty.spawn('opencode2', [], {
         cols: initialDimensions?.columns ?? 80,
         cwd: this.cwd,
         env: {
           ...process.env,
-          TERM: process.env.TERM ?? "xterm-256color",
+          TERM: process.env.TERM ?? 'xterm-256color',
         },
-        name: "xterm-256color",
+        name: 'xterm-256color',
         rows: initialDimensions?.rows ?? 24,
       });
     } catch (error) {
@@ -126,7 +126,7 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
 
     this.ptyProcess = undefined;
 
-    if (typeof options.exitCode === "number") {
+    if (typeof options.exitCode === 'number') {
       this.closeEmitter.fire(options.exitCode);
     }
 
@@ -139,7 +139,7 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
     const text = this.titleBuffer + data;
     const tail = OSC_TITLE_TAIL_RE.exec(text);
 
-    this.titleBuffer = tail && tail[0].length <= MAX_TITLE_BUFFER ? tail[0] : "";
+    this.titleBuffer = tail && tail[0].length <= MAX_TITLE_BUFFER ? tail[0] : '';
 
     const match = [...text.matchAll(OSC_TITLE_RE)].at(-1);
 
@@ -148,7 +148,7 @@ export class OpenCodeTerminal implements vscode.Pseudoterminal, vscode.Disposabl
     }
 
     const rawTitle = match[2].trim();
-    const title = rawTitle.replace(/^OC\s*\|\s*/, "");
+    const title = rawTitle.replace(/^OC\s*\|\s*/, '');
 
     if (!title || title === this.currentTitle) {
       return;
@@ -176,16 +176,16 @@ function toErrorMessage(error: unknown): string {
 }
 
 function ensureNodePtyHelperExecutable(): void {
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     return;
   }
 
-  const nodePtyRoot = dirname(require.resolve("node-pty/package.json"));
+  const nodePtyRoot = dirname(require.resolve('node-pty/package.json'));
   const helperPath = join(
     nodePtyRoot,
-    "prebuilds",
+    'prebuilds',
     `${process.platform}-${process.arch}`,
-    "spawn-helper",
+    'spawn-helper',
   );
 
   if (!existsSync(helperPath)) {

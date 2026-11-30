@@ -7,13 +7,13 @@ import {
   rmSync,
   statSync,
   writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 
-import { BRANCH, cacheDir, FIRST_LOOKBACK_MS, memoryDir, quote } from "./config";
-import { DreamError, git, pathList, tryGit } from "./git";
-import { isRunning, releaseLock } from "./lock";
-import { exportDigests, listSessions, type Session } from "./sessions";
+import { BRANCH, cacheDir, FIRST_LOOKBACK_MS, memoryDir, quote } from './config';
+import { DreamError, git, pathList, tryGit } from './git';
+import { isRunning, releaseLock } from './lock';
+import { exportDigests, listSessions, type Session } from './sessions';
 
 export type Workspace = {
   /** The memory folder, a git repository whose HEAD is what Claude Code reads. */
@@ -24,21 +24,21 @@ export type Workspace = {
   digests: string;
 };
 
-const REPORT = "DREAM_REPORT.md";
-const INDEX = "MEMORY.md";
+const REPORT = 'DREAM_REPORT.md';
+const INDEX = 'MEMORY.md';
 
 export function workDir(memory: string): string {
-  return join(cacheDir(memory), "work");
+  return join(cacheDir(memory), 'work');
 }
 
 export function digestDir(memory: string): string {
-  return join(cacheDir(memory), "sessions");
+  return join(cacheDir(memory), 'sessions');
 }
 
 /** A dream is pending from the moment its branch exists until it is applied or rejected. */
 export function isPending(memory: string): boolean {
   return (
-    existsSync(join(memory, ".git")) && tryGit(memory, "branch", "--list", BRANCH).stdout !== ""
+    existsSync(join(memory, '.git')) && tryGit(memory, 'branch', '--list', BRANCH).stdout !== ''
   );
 }
 
@@ -46,7 +46,7 @@ export function isPending(memory: string): boolean {
 export function lastDream(memory: string): number {
   try {
     // Seconds, as the Python version wrote them, so existing memory folders keep their timer.
-    const seconds = Number(readFileSync(join(memory, ".git", "dream", "last"), "utf8"));
+    const seconds = Number(readFileSync(join(memory, '.git', 'dream', 'last'), 'utf8'));
 
     return Number.isFinite(seconds) ? seconds * 1000 : 0;
   } catch {
@@ -73,38 +73,38 @@ export function prepare(cwd: string, transcript?: string, sessions?: Session[]):
 
   mkdirSync(memory, { recursive: true });
 
-  if (!existsSync(join(memory, ".git"))) {
-    git(memory, "init", "-q");
+  if (!existsSync(join(memory, '.git'))) {
+    git(memory, 'init', '-q');
   }
 
   // A session and a dream both add index lines: keep both sides when merging.
-  ensureLine(join(memory, ".git", "info", "attributes"), `${INDEX} merge=union`);
+  ensureLine(join(memory, '.git', 'info', 'attributes'), `${INDEX} merge=union`);
 
   for (const [key, value] of [
-    ["user.name", "dream"],
-    ["user.email", "dream@localhost"],
+    ['user.name', 'dream'],
+    ['user.email', 'dream@localhost'],
   ] as const) {
-    if (!tryGit(memory, "config", key).stdout) {
-      git(memory, "config", key, value);
+    if (!tryGit(memory, 'config', key).stdout) {
+      git(memory, 'config', key, value);
     }
   }
 
   commitSessionWrites(memory);
 
-  if (!tryGit(memory, "rev-parse", "-q", "--verify", "HEAD").ok) {
-    git(memory, "commit", "-q", "--allow-empty", "-m", "memory start");
+  if (!tryGit(memory, 'rev-parse', '-q', '--verify', 'HEAD').ok) {
+    git(memory, 'commit', '-q', '--allow-empty', '-m', 'memory start');
   }
 
   const since = dreamSince(memory);
 
   // Stamped at the start: a failed dream still waits a full interval before the next one.
-  mkdirSync(join(memory, ".git", "dream"), { recursive: true });
-  writeFileSync(join(memory, ".git", "dream", "last"), String(Date.now() / 1000));
+  mkdirSync(join(memory, '.git', 'dream'), { recursive: true });
+  writeFileSync(join(memory, '.git', 'dream', 'last'), String(Date.now() / 1000));
 
   const work = workDir(memory);
 
   dropWork(memory);
-  git(memory, "worktree", "add", "-q", "-b", BRANCH, work);
+  git(memory, 'worktree', 'add', '-q', '-b', BRANCH, work);
   exportDigests(sessions ?? listSessions(cwd, since, transcript), digestDir(memory));
 
   return { memory, work, digests: digestDir(memory) };
@@ -112,10 +112,10 @@ export function prepare(cwd: string, transcript?: string, sessions?: Session[]):
 
 /** Commits the edits that sessions wrote straight into the memory folder. */
 function commitSessionWrites(memory: string): void {
-  git(memory, "add", "-A");
+  git(memory, 'add', '-A');
 
-  if (git(memory, "status", "--porcelain")) {
-    git(memory, "commit", "-q", "-m", "session writes");
+  if (git(memory, 'status', '--porcelain')) {
+    git(memory, 'commit', '-q', '-m', 'session writes');
   }
 }
 
@@ -126,9 +126,9 @@ export function isWork(memory: string, work: string): boolean {
   }
 
   return (
-    tryGit(work, "rev-parse", "--show-toplevel").stdout === realpath(work) &&
-    tryGit(work, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout ===
-      realpath(join(memory, ".git"))
+    tryGit(work, 'rev-parse', '--show-toplevel').stdout === realpath(work) &&
+    tryGit(work, 'rev-parse', '--path-format=absolute', '--git-common-dir').stdout ===
+      realpath(join(memory, '.git'))
   );
 }
 
@@ -136,9 +136,9 @@ export function isWork(memory: string, work: string): boolean {
 function dropWork(memory: string): void {
   const work = workDir(memory);
 
-  tryGit(memory, "worktree", "remove", "--force", work);
+  tryGit(memory, 'worktree', 'remove', '--force', work);
   rmSync(work, { recursive: true, force: true });
-  git(memory, "worktree", "prune");
+  git(memory, 'worktree', 'prune');
 }
 
 /**
@@ -151,14 +151,14 @@ function park(memory: string): boolean {
 
   if (isWork(memory, work)) {
     const report = join(work, REPORT);
-    const message = existsSync(report) ? readFileSync(report, "utf8").trim() : "";
+    const message = existsSync(report) ? readFileSync(report, 'utf8').trim() : '';
 
     rmSync(report, { force: true });
-    git(work, "add", "-A");
-    changed = git(work, "status", "--porcelain") !== "";
+    git(work, 'add', '-A');
+    changed = git(work, 'status', '--porcelain') !== '';
 
     if (changed) {
-      git(work, "commit", "-q", "-m", message || "dream: (no report written)");
+      git(work, 'commit', '-q', '-m', message || 'dream: (no report written)');
     }
   }
 
@@ -167,9 +167,9 @@ function park(memory: string): boolean {
   if (
     !changed &&
     isPending(memory) &&
-    git(memory, "rev-list", "--count", `HEAD..${BRANCH}`) === "0"
+    git(memory, 'rev-list', '--count', `HEAD..${BRANCH}`) === '0'
   ) {
-    git(memory, "branch", "-D", BRANCH);
+    git(memory, 'branch', '-D', BRANCH);
   }
 
   return isPending(memory);
@@ -180,7 +180,7 @@ export function finish(memory: string): string {
   try {
     return park(memory)
       ? `dream parked on branch ${BRANCH} in ${memory}; nothing is live until approved.`
-      : "dream: nothing worth changing; nothing pending.";
+      : 'dream: nothing worth changing; nothing pending.';
   } finally {
     releaseLock(memory);
   }
@@ -193,89 +193,89 @@ export function status(memory: string): string {
 
   const report = git(
     memory,
-    "log",
-    "-1",
-    "--date=format:%Y-%m-%d %H:%M",
-    "--format=Dream of %cd%n%n%B",
+    'log',
+    '-1',
+    '--date=format:%Y-%m-%d %H:%M',
+    '--format=Dream of %cd%n%n%B',
     BRANCH,
   );
-  const files = git(memory, "diff", "--stat", `HEAD...${BRANCH}`);
+  const files = git(memory, 'diff', '--stat', `HEAD...${BRANCH}`);
 
   return [
     report,
     `Changed files:\n${files}`,
     `Full diff: git -C ${quote(memory)} diff HEAD...${BRANCH}`,
-  ].join("\n\n");
+  ].join('\n\n');
 }
 
 /** Applies what the user approved: `all`, `none`, or the listed files. */
 export function apply(memory: string, choice: string[]): string {
-  const reject = choice.length === 0 || (choice.length === 1 && choice[0] === "none");
-  const all = choice.length === 1 && choice[0] === "all";
+  const reject = choice.length === 0 || (choice.length === 1 && choice[0] === 'none');
+  const all = choice.length === 1 && choice[0] === 'all';
 
   if (!isPending(memory)) {
     throw new DreamError(`No dream is pending in ${memory}.`);
   }
 
   if (isRunning(memory)) {
-    throw new DreamError("A dream is still running for this memory; try again when it finishes.");
+    throw new DreamError('A dream is still running for this memory; try again when it finishes.');
   }
 
   // Abandoned before finish: keep its edits, or drop it if it made none.
   if (!park(memory)) {
-    return reject ? "Rejected; memory unchanged." : "The dream changed nothing; nothing pending.";
+    return reject ? 'Rejected; memory unchanged.' : 'The dream changed nothing; nothing pending.';
   }
 
   commitSessionWrites(memory);
 
   if (reject) {
-    git(memory, "branch", "-D", BRANCH);
+    git(memory, 'branch', '-D', BRANCH);
 
-    return "Rejected; memory unchanged.";
+    return 'Rejected; memory unchanged.';
   }
 
   if (all) {
     mergeAll(memory);
   } else if (!applyFiles(memory, choice)) {
-    git(memory, "branch", "-D", BRANCH);
+    git(memory, 'branch', '-D', BRANCH);
 
-    return "The approved files already match the dream; memory unchanged.";
+    return 'The approved files already match the dream; memory unchanged.';
   }
 
-  git(memory, "branch", "-D", BRANCH);
+  git(memory, 'branch', '-D', BRANCH);
 
-  return git(memory, "log", "-1", "--stat", "--format=%s");
+  return git(memory, 'log', '-1', '--stat', '--format=%s');
 }
 
 function mergeAll(memory: string): void {
-  if (tryGit(memory, "merge", "--no-ff", "-q", "-m", "dream approved", BRANCH).ok) {
+  if (tryGit(memory, 'merge', '--no-ff', '-q', '-m', 'dream approved', BRANCH).ok) {
     return;
   }
 
   const conflicts = [
-    ...pathList(tryGit(memory, "diff", "-z", "--name-only", "--diff-filter=U").stdout),
+    ...pathList(tryGit(memory, 'diff', '-z', '--name-only', '--diff-filter=U').stdout),
   ];
 
-  tryGit(memory, "merge", "--abort");
+  tryGit(memory, 'merge', '--abort');
 
   throw new DreamError(
-    `Merge conflict in: ${conflicts.join(" ")}. Nothing applied; the dream is still pending. ` +
-      "Resolve by approving files one by one.",
+    `Merge conflict in: ${conflicts.join(' ')}. Nothing applied; the dream is still pending. ` +
+      'Resolve by approving files one by one.',
   );
 }
 
 /** Takes the dream's version of each file. Returns false when that changed nothing. */
 function applyFiles(memory: string, files: string[]): boolean {
-  const onBranch = pathList(git(memory, "ls-tree", "-r", "-z", "--name-only", BRANCH));
-  const base = git(memory, "merge-base", "HEAD", BRANCH);
+  const onBranch = pathList(git(memory, 'ls-tree', '-r', '-z', '--name-only', BRANCH));
+  const base = git(memory, 'merge-base', 'HEAD', BRANCH);
   // A file the dream left alone keeps what sessions wrote since: never restore or delete it.
-  const changed = pathList(git(memory, "diff", "--no-renames", "-z", "--name-only", base, BRANCH));
+  const changed = pathList(git(memory, 'diff', '--no-renames', '-z', '--name-only', base, BRANCH));
   const unknown = files.filter((file) => !changed.has(file));
 
   if (unknown.length > 0) {
     throw new DreamError(
-      `Not changed by the dream: ${unknown.join(" ")}. Nothing applied; the dream is still ` +
-        `pending. It changed: ${[...changed].sort().join(" ")}`,
+      `Not changed by the dream: ${unknown.join(' ')}. Nothing applied; the dream is still ` +
+        `pending. It changed: ${[...changed].sort().join(' ')}`,
     );
   }
 
@@ -283,18 +283,18 @@ function applyFiles(memory: string, files: string[]): boolean {
     if (file === INDEX && onBranch.has(file)) {
       mergeIndex(memory, base);
     } else if (onBranch.has(file)) {
-      git(memory, "--literal-pathspecs", "checkout", BRANCH, "--", file);
+      git(memory, '--literal-pathspecs', 'checkout', BRANCH, '--', file);
     } else {
-      git(memory, "--literal-pathspecs", "rm", "-q", "--ignore-unmatch", "--", file);
+      git(memory, '--literal-pathspecs', 'rm', '-q', '--ignore-unmatch', '--', file);
     }
   }
 
-  if (!git(memory, "status", "--porcelain")) {
+  if (!git(memory, 'status', '--porcelain')) {
     // Sessions made the same changes since.
     return false;
   }
 
-  git(memory, "commit", "-q", "-m", `dream partly approved: ${files.join(" ")}`);
+  git(memory, 'commit', '-q', '-m', `dream partly approved: ${files.join(' ')}`);
 
   return true;
 }
@@ -303,36 +303,36 @@ function applyFiles(memory: string, files: string[]): boolean {
 function mergeIndex(memory: string, base: string): void {
   const dir = cacheDir(memory);
   const ours = join(memory, INDEX);
-  const baseFile = join(dir, "MEMORY.base");
-  const theirsFile = join(dir, "MEMORY.theirs");
+  const baseFile = join(dir, 'MEMORY.base');
+  const theirsFile = join(dir, 'MEMORY.theirs');
 
   mkdirSync(dir, { recursive: true });
-  writeFileSync(baseFile, `${tryGit(memory, "show", `${base}:${INDEX}`).stdout}\n`);
-  writeFileSync(theirsFile, `${git(memory, "show", `${BRANCH}:${INDEX}`)}\n`);
+  writeFileSync(baseFile, `${tryGit(memory, 'show', `${base}:${INDEX}`).stdout}\n`);
+  writeFileSync(theirsFile, `${git(memory, 'show', `${BRANCH}:${INDEX}`)}\n`);
 
   // --union never conflicts: any failure is an error, like a session having deleted the index.
   const merged =
-    existsSync(ours) && tryGit(memory, "merge-file", "--union", ours, baseFile, theirsFile).ok;
+    existsSync(ours) && tryGit(memory, 'merge-file', '--union', ours, baseFile, theirsFile).ok;
 
   rmSync(baseFile, { force: true });
   rmSync(theirsFile, { force: true });
 
   if (!merged) {
     // Session writes are committed: drop the files applied so far.
-    git(memory, "reset", "-q", "--hard", "HEAD");
+    git(memory, 'reset', '-q', '--hard', 'HEAD');
 
     throw new DreamError(`Could not merge ${INDEX}; nothing applied, the dream is still pending.`);
   }
 
-  git(memory, "add", INDEX);
+  git(memory, 'add', INDEX);
 }
 
 function ensureLine(path: string, line: string): void {
-  const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
 
-  if (!text.split("\n").includes(line)) {
+  if (!text.split('\n').includes(line)) {
     mkdirSync(dirname(path), { recursive: true });
-    appendFileSync(path, `${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`);
+    appendFileSync(path, `${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`);
   }
 }
 

@@ -5,26 +5,35 @@ import {
   parse,
   parseTree,
   type FormattingOptions,
-} from "jsonc-parser";
-import type { AgentEntry, ConfigState, Plan } from "./profiles.js";
+} from 'jsonc-parser';
+
+import type { AgentEntry, ConfigState, Plan } from './profiles.js';
 
 const FORMATTING: FormattingOptions = { insertSpaces: true, tabSize: 2 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Read the root model and all agent entries from config text. */
 export function readConfigState(text: string): ConfigState {
-  if (text.trim() === "") return {};
+  if (text.trim() === '') {
+    return {};
+  }
   const data = parse(text, [], { allowTrailingComma: true }) as unknown;
-  if (!isObject(data)) return {};
+  if (!isObject(data)) {
+    return {};
+  }
 
   const state: ConfigState = {};
-  if (typeof data.model === "string") state.model = data.model;
+  if (typeof data.model === 'string') {
+    state.model = data.model;
+  }
   if (isObject(data.agents)) {
     const agents: Record<string, AgentEntry> = {};
     for (const [name, entry] of Object.entries(data.agents)) {
-      if (isObject(entry)) agents[name] = { ...entry };
+      if (isObject(entry)) {
+        agents[name] = { ...entry };
+      }
     }
     state.agents = agents;
   }
@@ -36,7 +45,7 @@ export function readConfigState(text: string): ConfigState {
  * formatting survive. Removals of absent paths are no-ops.
  */
 export function applyPlan(text: string, plan: Plan): string {
-  let result = text.trim() === "" ? "{}" : text;
+  let result = text.trim() === '' ? '{}' : text;
 
   for (const path of plan.remove) {
     // modify() throws when a path segment is absent; removal is a no-op there.

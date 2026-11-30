@@ -1,0 +1,29 @@
+{
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "es2024": true,
+    "node": true
+  },
+  "ignorePatterns": [
+    "**/.turbo/**",
+    "**/coverage/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/playwright-report/**",
+    "**/target/**",
+    "**/test-results/**",
+    ".worktrees/**"
+  ],
+  "plugins": ["eslint", "typescript", "import", "oxc", "unicorn"],
+  "rules": {
+    "eslint/curly": ["error", "all"],
+    "import/first": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-dynamic-require": "error",
+    "import/no-self-import": "error",
+    "typescript/consistent-type-imports": "error"
+  }
+}

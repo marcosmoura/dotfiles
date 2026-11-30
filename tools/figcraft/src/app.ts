@@ -1,8 +1,8 @@
-import { connect, type Socket } from "node:net";
-import { basename, join } from "node:path";
+import { connect, type Socket } from 'node:net';
+import { basename, join } from 'node:path';
 
-import { isValidPort, type Config } from "./settings";
-import { log } from "./logger";
+import { log } from './logger';
+import { isValidPort, type Config } from './settings';
 
 export type RunningApp = {
   pids: number[];
@@ -38,9 +38,9 @@ export async function ensureAppControl(
     if (running.pids.length > 0) {
       if (running.controlPorts.length === 0) {
         log(
-          "FigCraft is running without a --control channel; quit it and let figkit " +
+          'FigCraft is running without a --control channel; quit it and let figkit ' +
             `launch it with --control, or run it as figcraft --control ${config.controlPort}. ` +
-            "Live mode is unavailable until then.",
+            'Live mode is unavailable until then.',
         );
 
         return null;
@@ -53,9 +53,9 @@ export async function ensureAppControl(
       }
 
       log(
-        "FigCraft is running with --control, but no control channel owned by it answered on " +
-          `${running.controlPorts.join(", ")} within ${config.controlWaitMs} ms; ` +
-          "live mode is unavailable.",
+        'FigCraft is running with --control, but no control channel owned by it answered on ' +
+          `${running.controlPorts.join(', ')} within ${config.controlWaitMs} ms; ` +
+          'live mode is unavailable.',
       );
 
       return null;
@@ -178,9 +178,9 @@ async function detectRunningApp(appPath: string): Promise<RunningApp> {
     return { pids: [], controlPorts: [] };
   }
 
-  const ps = Bun.spawnSync(["ps", "-axo", "pid=,comm="], {
-    stdout: "pipe",
-    stderr: "ignore",
+  const ps = Bun.spawnSync(['ps', '-axo', 'pid=,comm='], {
+    stdout: 'pipe',
+    stderr: 'ignore',
   });
 
   if (ps.exitCode !== 0) {
@@ -194,9 +194,9 @@ async function detectRunningApp(appPath: string): Promise<RunningApp> {
   const controlPorts = new Set<number>();
 
   for (const pid of pids) {
-    const command = Bun.spawnSync(["ps", "-o", "command=", "-p", String(pid)], {
-      stdout: "pipe",
-      stderr: "ignore",
+    const command = Bun.spawnSync(['ps', '-o', 'command=', '-p', String(pid)], {
+      stdout: 'pipe',
+      stderr: 'ignore',
     });
 
     if (command.exitCode !== 0) {
@@ -215,15 +215,15 @@ async function executableName(appPath: string): Promise<string> {
   try {
     const plist = Bun.spawnSync(
       [
-        "plutil",
-        "-extract",
-        "CFBundleExecutable",
-        "raw",
-        "-o",
-        "-",
-        join(appPath, "Contents", "Info.plist"),
+        'plutil',
+        '-extract',
+        'CFBundleExecutable',
+        'raw',
+        '-o',
+        '-',
+        join(appPath, 'Contents', 'Info.plist'),
       ],
-      { stdout: "pipe", stderr: "ignore" },
+      { stdout: 'pipe', stderr: 'ignore' },
     );
 
     if (plist.exitCode === 0) {
@@ -237,19 +237,19 @@ async function executableName(appPath: string): Promise<string> {
     // fall through to the bundle name
   }
 
-  return basename(appPath, ".app");
+  return basename(appPath, '.app');
 }
 
 export function normalizeAppPath(appPath: string): string {
-  const normalized = appPath.replace(/\/+$/, "");
+  const normalized = appPath.replace(/\/+$/, '');
 
-  return normalized === "" ? "/" : normalized;
+  return normalized === '' ? '/' : normalized;
 }
 
 export function parseProcessList(output: string): ProcessEntry[] {
   const entries: ProcessEntry[] = [];
 
-  for (const line of output.split("\n")) {
+  for (const line of output.split('\n')) {
     const match = /^\s*(\d+)\s+(.+?)\s*$/.exec(line);
 
     if (!match) {
@@ -257,7 +257,7 @@ export function parseProcessList(output: string): ProcessEntry[] {
     }
 
     const pid = Number(match[1]);
-    const command = match[2]?.trim() ?? "";
+    const command = match[2]?.trim() ?? '';
 
     if (Number.isInteger(pid) && pid > 0 && command) {
       entries.push({ pid, command });
@@ -283,9 +283,9 @@ export function parseControlPorts(command: string): number[] {
 
 async function launchApp(appPath: string, controlPort: number): Promise<boolean> {
   try {
-    const child = Bun.spawn(["open", "-a", appPath, "--args", "--control", String(controlPort)], {
-      stdout: "ignore",
-      stderr: "pipe",
+    const child = Bun.spawn(['open', '-a', appPath, '--args', '--control', String(controlPort)], {
+      stdout: 'ignore',
+      stderr: 'pipe',
     });
 
     if ((await child.exited) === 0) {
@@ -294,7 +294,7 @@ async function launchApp(appPath: string, controlPort: number): Promise<boolean>
 
     const error = new TextDecoder().decode(await new Response(child.stderr).arrayBuffer()).trim();
 
-    log(`could not launch FigCraft${error ? `: ${error}` : ""}`);
+    log(`could not launch FigCraft${error ? `: ${error}` : ''}`);
 
     return false;
   } catch (error) {
@@ -310,9 +310,9 @@ async function portOwnerPids(port: number): Promise<number[]> {
   }
 
   try {
-    const lsof = Bun.spawnSync(["lsof", "-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], {
-      stdout: "pipe",
-      stderr: "ignore",
+    const lsof = Bun.spawnSync(['lsof', '-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], {
+      stdout: 'pipe',
+      stderr: 'ignore',
     });
 
     if (lsof.exitCode !== 0) {
@@ -339,7 +339,7 @@ export function isPortOpen(port: number, timeoutMs = 300): Promise<boolean> {
     let socket: Socket;
 
     try {
-      socket = connect({ host: "127.0.0.1", port });
+      socket = connect({ host: '127.0.0.1', port });
     } catch {
       resolve(false);
 
@@ -359,9 +359,9 @@ export function isPortOpen(port: number, timeoutMs = 300): Promise<boolean> {
     };
 
     socket.setTimeout(timeoutMs);
-    socket.once("connect", () => finish(true));
-    socket.once("error", () => finish(false));
-    socket.once("timeout", () => finish(false));
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+    socket.once('timeout', () => finish(false));
   });
 }
 

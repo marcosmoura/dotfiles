@@ -1,22 +1,22 @@
-import { afterEach, beforeEach } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { afterEach, beforeEach } from 'bun:test';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
-import { BRANCH, slug } from "./config";
+import { BRANCH, slug } from './config';
 
 /** Test-only helpers. Nothing in the runtime imports this file. */
 
 const VARS = [
-  "HOME",
-  "GIT_CONFIG_GLOBAL",
-  "GIT_CONFIG_NOSYSTEM",
-  "DREAM_MIN_HOURS",
-  "DREAM_MIN_SESSIONS",
-  "DREAM_MEMORY_DIR",
-  "DREAM_RUNNING",
-  "DREAM_CLAUDE_MODEL",
-  "DREAM_CLAUDE_EFFORT",
+  'HOME',
+  'GIT_CONFIG_GLOBAL',
+  'GIT_CONFIG_NOSYSTEM',
+  'DREAM_MIN_HOURS',
+  'DREAM_MIN_SESSIONS',
+  'DREAM_MEMORY_DIR',
+  'DREAM_RUNNING',
+  'DREAM_CLAUDE_MODEL',
+  'DREAM_CLAUDE_EFFORT',
 ];
 
 export type Sandbox = {
@@ -41,15 +41,15 @@ export function useSandbox(): Sandbox {
       delete process.env[name];
     }
 
-    box.root = realpathSync(mkdtempSync(join(tmpdir(), "dream-test-")));
-    box.home = join(box.root, "home");
-    box.cwd = "/work/proj";
+    box.root = realpathSync(mkdtempSync(join(tmpdir(), 'dream-test-')));
+    box.home = join(box.root, 'home');
+    box.cwd = '/work/proj';
     mkdirSync(box.home);
-    writeFileSync(join(box.root, "gitconfig"), "");
+    writeFileSync(join(box.root, 'gitconfig'), '');
     process.env.HOME = box.home;
-    process.env.GIT_CONFIG_GLOBAL = join(box.root, "gitconfig");
-    process.env.GIT_CONFIG_NOSYSTEM = "1";
-    box.projectDir = (cwd = box.cwd) => join(box.home, ".claude", "projects", slug(cwd));
+    process.env.GIT_CONFIG_GLOBAL = join(box.root, 'gitconfig');
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    box.projectDir = (cwd = box.cwd) => join(box.home, '.claude', 'projects', slug(cwd));
     box.addSession = (id, first, mtimeMs) =>
       writeJsonl(
         join(box.projectDir(), `${id}.jsonl`),
@@ -78,8 +78,8 @@ export function writeJsonl(path: string, records: unknown[], mtimeMs?: number): 
   writeFileSync(
     path,
     records
-      .map((record) => (typeof record === "string" ? record : JSON.stringify(record)))
-      .join("\n") + "\n",
+      .map((record) => (typeof record === 'string' ? record : JSON.stringify(record)))
+      .join('\n') + '\n',
   );
 
   if (mtimeMs !== undefined) {
@@ -94,26 +94,26 @@ export function setMtime(path: string, ms: number): void {
 }
 
 export function userTurn(text: string): unknown {
-  return { type: "user", message: { content: text } };
+  return { type: 'user', message: { content: text } };
 }
 
 export function assistantTurn(text: string): unknown {
-  return { type: "assistant", message: { content: [{ type: "text", text }] } };
+  return { type: 'assistant', message: { content: [{ type: 'text', text }] } };
 }
 
 /** Runs git with the test's own identity; throws on failure. */
 export function gitIn(cwd: string, ...args: string[]): string {
   const result = Bun.spawnSync(
-    ["git", "-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+    ['git', '-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
     {
       env: process.env,
-      stdout: "pipe",
-      stderr: "pipe",
+      stdout: 'pipe',
+      stderr: 'pipe',
     },
   );
 
   if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")}: ${result.stderr.toString()}`);
+    throw new Error(`git ${args.join(' ')}: ${result.stderr.toString()}`);
   }
 
   return result.stdout.toString().trim();
@@ -122,18 +122,18 @@ export function gitIn(cwd: string, ...args: string[]): string {
 /** A memory folder with a committed index and a dream branch, as a parked dream leaves it. */
 export function pendingRepo(memory: string): string {
   mkdirSync(memory, { recursive: true });
-  gitIn(memory, "init", "-q");
-  writeFileSync(join(memory, "MEMORY.md"), "# Memory index\n");
-  gitIn(memory, "add", "-A");
-  gitIn(memory, "commit", "-q", "-m", "init");
-  gitIn(memory, "branch", BRANCH);
+  gitIn(memory, 'init', '-q');
+  writeFileSync(join(memory, 'MEMORY.md'), '# Memory index\n');
+  gitIn(memory, 'add', '-A');
+  gitIn(memory, 'commit', '-q', '-m', 'init');
+  gitIn(memory, 'branch', BRANCH);
 
   return memory;
 }
 
 /** The pid of a process that has exited, as a killed run leaves in its lock. */
 export function deadPid(): number {
-  const child = Bun.spawnSync(["true"], { env: process.env });
+  const child = Bun.spawnSync(['true'], { env: process.env });
 
   return child.pid;
 }

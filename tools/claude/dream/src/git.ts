@@ -4,12 +4,12 @@ export class DreamError extends Error {}
 export type GitResult = { ok: boolean; stdout: string; stderr: string };
 
 export function tryGit(cwd: string, ...args: string[]): GitResult {
-  const result = Bun.spawnSync(["git", "-C", cwd, ...args], {
+  const result = Bun.spawnSync(['git', '-C', cwd, ...args], {
     // Without it Bun passes the environment the process started with.
     env: process.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
   });
 
   return {
@@ -24,7 +24,7 @@ export function git(cwd: string, ...args: string[]): string {
   const result = tryGit(cwd, ...args);
 
   if (!result.ok) {
-    throw new DreamError(`git ${args.join(" ")}: ${result.stderr}`);
+    throw new DreamError(`git ${args.join(' ')}: ${result.stderr}`);
   }
 
   return result.stdout;
@@ -32,5 +32,5 @@ export function git(cwd: string, ...args: string[]): string {
 
 /** The paths printed by a `git … -z --name-only`, which git never quotes. */
 export function pathList(output: string): Set<string> {
-  return new Set(output.split("\0").filter(Boolean));
+  return new Set(output.split('\0').filter(Boolean));
 }

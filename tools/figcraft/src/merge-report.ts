@@ -1,4 +1,4 @@
-import type { FigDocument } from "./document";
+import type { FigDocument } from './document';
 
 /** What the check and the report need of one layer. */
 export type LayerPrint = {
@@ -17,9 +17,9 @@ export type Prints = {
   textStyles: Map<string, { hash: bigint; name: string }>;
 };
 
-export type ClassName = "untouched" | "fromOther" | "fromThis" | "merged" | "sideEffect";
+export type ClassName = 'untouched' | 'fromOther' | 'fromThis' | 'merged' | 'sideEffect';
 
-export type Reason = "instance" | "style restored" | "created" | "changed";
+export type Reason = 'instance' | 'style restored' | 'created' | 'changed';
 
 export type SideEffect = { id: number; name: string; type: string; reason: Reason };
 
@@ -29,7 +29,7 @@ export type Group = {
   layers: { id: number; name: string; type: string; reason: Reason }[];
 };
 
-export type Lost = { id: number; name: string; side: "mine" | "other" };
+export type Lost = { id: number; name: string; side: 'mine' | 'other' };
 
 export type Restored = { style: string; layers: number[] };
 
@@ -57,24 +57,24 @@ export function fingerprint(document: FigDocument): Prints {
 
   for (const [key, value] of Object.entries(document.nodes ?? {})) {
     const layer = value as RawLayer;
-    const type = layer.type ?? "";
+    const type = layer.type ?? '';
 
     layers.set(Number(key), {
       hash: Bun.hash.wyhash(JSON.stringify(layer)) as bigint,
       type,
       parent: layer.parent ?? null,
-      name: layer.name ?? "",
-      textStyle: type === "text" ? (layer.styles?.text ?? null) : null,
+      name: layer.name ?? '',
+      textStyle: type === 'text' ? (layer.styles?.text ?? null) : null,
     });
   }
 
   const textStyles = new Map<string, { hash: bigint; name: string }>();
 
   for (const style of (document.styles ?? []) as RawStyle[]) {
-    if (style.type === "text") {
+    if (style.type === 'text') {
       textStyles.set(style.id, {
         hash: Bun.hash.wyhash(JSON.stringify(style)) as bigint,
-        name: style.name ?? "",
+        name: style.name ?? '',
       });
     }
   }
@@ -101,7 +101,7 @@ export function lineage(prints: Prints, id: number): number[] {
 export function insideInstance(prints: Prints, id: number): boolean {
   return lineage(prints, id)
     .slice(1)
-    .some((ancestor) => prints.layers.get(ancestor)?.type === "instance");
+    .some((ancestor) => prints.layers.get(ancestor)?.type === 'instance');
 }
 
 /**
@@ -115,8 +115,8 @@ export function lostLayers(base: Prints, mine: Prints, other: Prints, result: Pr
     base.layers.has(id) && (!mine.layers.has(id) || !other.layers.has(id));
 
   for (const [side, prints] of [
-    ["mine", mine],
-    ["other", other],
+    ['mine', mine],
+    ['other', other],
   ] as const) {
     for (const [id, layer] of prints.layers) {
       if (result.layers.has(id) || listed.has(id)) {
@@ -139,10 +139,10 @@ export function lostMessage(lost: Lost[]): string {
   const listed = lost
     .slice(0, LOST_LIMIT)
     .map(
-      (item) => `${item.id} "${item.name}" (${item.side === "mine" ? "HEAD" : "the other side"})`,
+      (item) => `${item.id} "${item.name}" (${item.side === 'mine' ? 'HEAD' : 'the other side'})`,
     )
-    .join(", ");
-  const more = lost.length > LOST_LIMIT ? ` and ${lost.length - LOST_LIMIT} more` : "";
+    .join(', ');
+  const more = lost.length > LOST_LIMIT ? ` and ${lost.length - LOST_LIMIT} more` : '';
 
   return (
     `the merged file lost ${lost.length} layer(s) that one side has and no side deleted: ` +
@@ -177,30 +177,30 @@ export function classify(
     let name: ClassName;
 
     if (!mineChanged && !otherChanged) {
-      name = r === b ? "untouched" : "sideEffect";
+      name = r === b ? 'untouched' : 'sideEffect';
     } else if (mineChanged && otherChanged) {
-      name = "merged";
+      name = 'merged';
     } else if (otherChanged) {
-      name = r === o ? "fromOther" : "sideEffect";
+      name = r === o ? 'fromOther' : 'sideEffect';
     } else {
-      name = r === m ? "fromThis" : "sideEffect";
+      name = r === m ? 'fromThis' : 'sideEffect';
     }
 
     classes[name] += 1;
 
-    if (name === "sideEffect") {
+    if (name === 'sideEffect') {
       let reason: Reason;
 
       // The most specific cause first. A layer inside an instance followed its component,
       // whether the merge changed it or made it.
       if (restored.has(id)) {
-        reason = "style restored";
-      } else if (layer.type === "instance" || insideInstance(result, id)) {
-        reason = "instance";
+        reason = 'style restored';
+      } else if (layer.type === 'instance' || insideInstance(result, id)) {
+        reason = 'instance';
       } else if (b === undefined && m === undefined && o === undefined) {
-        reason = "created";
+        reason = 'created';
       } else {
-        reason = "changed";
+        reason = 'changed';
       }
 
       sideEffects.push({ id, name: layer.name, type: layer.type, reason });
@@ -222,8 +222,8 @@ export function groupSideEffects(result: Prints, sideEffects: SideEffect[]): Gro
 
     if (!group) {
       group = {
-        page: result.layers.get(page)?.name ?? "",
-        frame: { id: frame, name: result.layers.get(frame)?.name ?? "" },
+        page: result.layers.get(page)?.name ?? '',
+        frame: { id: frame, name: result.layers.get(frame)?.name ?? '' },
         layers: [],
       };
       groups.set(frame, group);
@@ -261,7 +261,7 @@ export function layersToRepair(
   for (const [id, layer] of figMain.layers) {
     const style = layer.textStyle;
 
-    if (layer.type !== "text" || style === null || !redefined.has(style)) {
+    if (layer.type !== 'text' || style === null || !redefined.has(style)) {
       continue;
     }
 
@@ -299,7 +299,7 @@ export function reportLines(report: Report, total: number, jsonPath: string): st
   ];
 
   if (report.groups.length === 0) {
-    lines.push("side effects: none");
+    lines.push('side effects: none');
   } else {
     lines.push(`side effects: ${classes.sideEffect} in ${report.groups.length} group(s)`);
 

@@ -4,6 +4,8 @@ node = "latest"
 python = "latest"
 pnpm = "latest"
 "github:g-plane/pnpm-shell-completion" = "latest"
+"aqua:oxc-project/oxc/oxfmt" = "0.79.0"
+"aqua:oxc-project/oxc/oxlint" = "1.94.0"
 
 [settings]
 experimental = true

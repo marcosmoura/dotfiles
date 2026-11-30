@@ -1,8 +1,10 @@
-import { execFile } from "node:child_process";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import type { Plugin } from "@opencode/plugin";
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import type { Plugin } from '@opencode/plugin';
+
 import {
   claudeCodeLogin,
   expireMeters,
@@ -15,13 +17,13 @@ import {
   type Fetch,
   type Meter,
   type Quota,
-} from "./quota.js";
-import { ModelProfilesRpc } from "./rpc.js";
+} from './quota.js';
+import { ModelProfilesRpc } from './rpc.js';
 
 type Credential =
-  | { type: "oauth"; access: string; expires?: number }
-  | { type: "key"; key: string }
-  | { type: "external" };
+  | { type: 'oauth'; access: string; expires?: number }
+  | { type: 'key'; key: string }
+  | { type: 'external' };
 
 export interface QuotaDeps {
   /** The integration that authenticates a provider, if any. */
@@ -36,7 +38,7 @@ export interface QuotaDeps {
 }
 
 const errorQuota = (error: unknown): Quota => ({
-  status: "error",
+  status: 'error',
   message: error instanceof Error ? error.message : String(error),
 });
 
@@ -46,14 +48,16 @@ const errorQuota = (error: unknown): Quota => ({
  * nothing from OpenCode, so the TUI calls this directly.
  */
 export async function claudeAgentQuota(
-  deps: Pick<QuotaDeps, "claudeCodeCredentials" | "fetch">,
+  deps: Pick<QuotaDeps, 'claudeCodeCredentials' | 'fetch'>,
 ): Promise<Quota> {
   try {
     const raw = await deps.claudeCodeCredentials();
     const login = raw ? claudeCodeLogin(raw) : undefined;
-    if (!login) return { status: "error", message: "Claude Code is not signed in" };
+    if (!login) {
+      return { status: 'error', message: 'Claude Code is not signed in' };
+    }
     const meters = await fetchAnthropicUsage(login.token, deps.fetch, { fiveHour: !login.ultra });
-    return { status: "ok", meters };
+    return { status: 'ok', meters };
   } catch (error) {
     return errorQuota(error);
   }
@@ -67,11 +71,11 @@ export const CLAUDE_USAGE_BACKOFF = 15 * 60_000;
 interface ClaudeUsageCache {
   checkedAt: number;
   /** The last successful answer, shown while fresh, rate limited or failing. */
-  quota?: Extract<Quota, { status: "ok" }>;
+  quota?: Extract<Quota, { status: 'ok' }>;
   limitedUntil?: number;
 }
 
-export interface ClaudeUsageCacheDeps extends Pick<QuotaDeps, "claudeCodeCredentials" | "fetch"> {
+export interface ClaudeUsageCacheDeps extends Pick<QuotaDeps, 'claudeCodeCredentials' | 'fetch'> {
   readCache(): Promise<string | undefined>;
   writeCache(text: string): Promise<void>;
   now(): number;
@@ -93,17 +97,21 @@ export async function cachedClaudeAgentQuota(deps: ClaudeUsageCacheDeps): Promis
     cache = undefined;
   }
   const last = cache?.quota;
-  const limited: Quota = last ?? { status: "unsupported", hint: "rate limited" };
-  if (cache?.limitedUntil !== undefined && cache.limitedUntil > now) return limited;
-  if (last && cache && now - cache.checkedAt < CLAUDE_USAGE_TTL) return last;
+  const limited: Quota = last ?? { status: 'unsupported', hint: 'rate limited' };
+  if (cache?.limitedUntil !== undefined && cache.limitedUntil > now) {
+    return limited;
+  }
+  if (last && cache && now - cache.checkedAt < CLAUDE_USAGE_TTL) {
+    return last;
+  }
 
   const quota = await claudeAgentQuota(deps);
   const save = (next: ClaudeUsageCache) => deps.writeCache(JSON.stringify(next)).catch(() => {});
-  if (quota.status === "ok") {
+  if (quota.status === 'ok') {
     await save({ checkedAt: now, quota });
     return quota;
   }
-  if (quota.status === "error" && quota.message.includes("HTTP 429")) {
+  if (quota.status === 'error' && quota.message.includes('HTTP 429')) {
     await save({
       checkedAt: now,
       limitedUntil: now + CLAUDE_USAGE_BACKOFF,
@@ -116,9 +124,9 @@ export async function cachedClaudeAgentQuota(deps: ClaudeUsageCacheDeps): Promis
 
 const CLAUDE_USAGE_CACHE = join(
   homedir(),
-  ".cache",
-  "opencode-model-profiles",
-  "claude-agent-usage.json",
+  '.cache',
+  'opencode-model-profiles',
+  'claude-agent-usage.json',
 );
 
 /** The file-backed cache the TUI uses. */
@@ -126,7 +134,7 @@ export const claudeUsageCacheDeps: ClaudeUsageCacheDeps = {
   claudeCodeCredentials: () => readClaudeCodeKeychain(),
   fetch: (url, init) => fetch(url, init),
   now: () => Date.now(),
-  readCache: () => readFile(CLAUDE_USAGE_CACHE, "utf8").catch(() => undefined),
+  readCache: () => readFile(CLAUDE_USAGE_CACHE, 'utf8').catch(() => undefined),
   writeCache: async (text) => {
     await mkdir(dirname(CLAUDE_USAGE_CACHE), { recursive: true });
     const temp = `${CLAUDE_USAGE_CACHE}.${process.pid}.tmp`;
@@ -142,8 +150,8 @@ export const claudeUsageCacheDeps: ClaudeUsageCacheDeps = {
 const readAnthropicAdminKey = (): Promise<string | undefined> =>
   new Promise((resolve) => {
     execFile(
-      "/usr/bin/security",
-      ["find-generic-password", "-s", "anthropic-admin-key", "-w"],
+      '/usr/bin/security',
+      ['find-generic-password', '-s', 'anthropic-admin-key', '-w'],
       { timeout: 5_000 },
       (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined),
     );
@@ -156,9 +164,13 @@ let spendCache: { checkedAt: number; dollars: number } | undefined;
 /** This month's organization spend, or undefined when no Admin API key is set up. */
 export async function anthropicMonthSpend(): Promise<number | undefined> {
   const now = Date.now();
-  if (spendCache && now - spendCache.checkedAt < ANTHROPIC_SPEND_TTL) return spendCache.dollars;
+  if (spendCache && now - spendCache.checkedAt < ANTHROPIC_SPEND_TTL) {
+    return spendCache.dollars;
+  }
   const key = await readAnthropicAdminKey();
-  if (!key) return undefined;
+  if (!key) {
+    return undefined;
+  }
   const dollars = await fetchAnthropicMonthSpend(key, (url, init) => fetch(url, init), now);
   spendCache = { checkedAt: now, dollars };
   return dollars;
@@ -175,47 +187,59 @@ export async function lookupQuota(
   modelID?: string,
 ): Promise<Quota> {
   try {
-    if (providerID === "claude-agent") return await claudeAgentQuota(deps);
+    if (providerID === 'claude-agent') {
+      return await claudeAgentQuota(deps);
+    }
 
     const integrationID = await deps.integrationOf(providerID);
-    if (!integrationID) return { status: "unsupported" };
+    if (!integrationID) {
+      return { status: 'unsupported' };
+    }
     const credential = await deps.credentialOf(integrationID);
-    if (!credential) return { status: "unsupported" };
+    if (!credential) {
+      return { status: 'unsupported' };
+    }
     // An API key has no quota; Anthropic still reports per-minute rate limits
     // on every response, captured by the http.response hook below.
     // The Go endpoint takes the same key the provider authenticates with.
-    if (integrationID === "opencode-go") {
+    if (integrationID === 'opencode-go') {
       const token =
-        credential.type === "key"
+        credential.type === 'key'
           ? credential.key
-          : credential.type === "oauth"
+          : credential.type === 'oauth'
             ? credential.access
             : undefined;
-      if (!token) return { status: "unsupported" };
-      return { status: "ok", meters: await fetchGoUsage(token, deps.fetch) };
+      if (!token) {
+        return { status: 'unsupported' };
+      }
+      return { status: 'ok', meters: await fetchGoUsage(token, deps.fetch) };
     }
     const antigravity =
-      providerID === "google" && modelID !== undefined && isAntigravityModel(modelID);
-    if (antigravity && credential.type !== "oauth") {
-      return { status: "unsupported", hint: "Antigravity OAuth" };
+      providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID);
+    if (antigravity && credential.type !== 'oauth') {
+      return { status: 'unsupported', hint: 'Antigravity OAuth' };
     }
-    if (credential.type !== "oauth") {
-      if (integrationID !== "anthropic") return { status: "unsupported", hint: "API key" };
+    if (credential.type !== 'oauth') {
+      if (integrationID !== 'anthropic') {
+        return { status: 'unsupported', hint: 'API key' };
+      }
       const meters = deps.rateLimits(providerID);
-      if (!meters?.length) return { status: "unsupported", hint: "no requests yet" };
-      return { status: "ok", meters: expireMeters(meters, Date.now()) };
+      if (!meters?.length) {
+        return { status: 'unsupported', hint: 'no requests yet' };
+      }
+      return { status: 'ok', meters: expireMeters(meters, Date.now()) };
     }
     if (credential.expires !== undefined && credential.expires < Date.now()) {
-      return { status: "error", message: `${integrationID} sign-in expired` };
+      return { status: 'error', message: `${integrationID} sign-in expired` };
     }
 
-    if (integrationID === "anthropic") {
-      return { status: "ok", meters: await fetchAnthropicUsage(credential.access, deps.fetch) };
+    if (integrationID === 'anthropic') {
+      return { status: 'ok', meters: await fetchAnthropicUsage(credential.access, deps.fetch) };
     }
     if (antigravity) {
-      return { status: "ok", meters: await fetchAntigravityUsage(credential.access, deps.fetch) };
+      return { status: 'ok', meters: await fetchAntigravityUsage(credential.access, deps.fetch) };
     }
-    return { status: "unsupported" };
+    return { status: 'unsupported' };
   } catch (error) {
     return errorQuota(error);
   }
@@ -225,24 +249,26 @@ export async function lookupQuota(
 export const readClaudeCodeKeychain = (): Promise<string | undefined> =>
   new Promise((resolve) => {
     execFile(
-      "/usr/bin/security",
-      ["find-generic-password", "-s", "Claude Code-credentials", "-w"],
+      '/usr/bin/security',
+      ['find-generic-password', '-s', 'Claude Code-credentials', '-w'],
       { timeout: 5_000 },
       (error, stdout) => resolve(error ? undefined : stdout.trim() || undefined),
     );
   });
 
 export const serverPlugin: Plugin.Plugin = {
-  id: "opencode.model-profiles",
+  id: 'opencode.model-profiles',
   async setup(context) {
     const rateLimits = new Map<string, Meter[]>();
     const responses = await context.session.hook(
-      "http.response",
+      'http.response',
       (input) => {
         const meters = parseAnthropicRateLimits(input.response.headers);
-        if (meters.length > 0) rateLimits.set(input.model.providerID, meters);
+        if (meters.length > 0) {
+          rateLimits.set(input.model.providerID, meters);
+        }
       },
-      { providerID: "anthropic" },
+      { providerID: 'anthropic' },
     );
 
     const deps: QuotaDeps = {
@@ -255,7 +281,9 @@ export const serverPlugin: Plugin.Plugin = {
       },
       credentialOf: async (integrationID) => {
         const connection = await context.integration.connection.active(integrationID);
-        if (!connection) return undefined;
+        if (!connection) {
+          return undefined;
+        }
         return (await context.integration.connection.resolve(connection)) as Credential | undefined;
       },
       claudeCodeCredentials: readClaudeCodeKeychain,

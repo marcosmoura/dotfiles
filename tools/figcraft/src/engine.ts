@@ -1,20 +1,20 @@
-import { existsSync, rmSync, statSync } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { existsSync, rmSync, statSync } from 'node:fs';
+import { mkdir, rename, rm } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 
-import { ensureAppControl } from "./app";
+import { ensureAppControl } from './app';
 import {
   buildContainer,
   requireBranchCli,
   writeCopyFromContainer,
   type BranchTarget,
   type Container,
-} from "./branch-copy";
-import { truncateToBytes } from "./bytes";
-import { acquireAppLock, type AppLock } from "./lock";
-import { log } from "./logger";
-import type { Config } from "./settings";
-import { changesVariables } from "./variables";
+} from './branch-copy';
+import { truncateToBytes } from './bytes';
+import { acquireAppLock, type AppLock } from './lock';
+import { log } from './logger';
+import type { Config } from './settings';
+import { changesVariables } from './variables';
 
 export type Command = { command: string; params?: Record<string, unknown>; as?: string };
 
@@ -31,7 +31,7 @@ export type RunOptions = {
 
 /** Runs FigCraft commands as one all-or-nothing step against the project's design file. */
 export type Engine = {
-  mode: "headless" | "live";
+  mode: 'headless' | 'live';
   run(commands: Command[], options: RunOptions): Promise<RunResult>;
   close(): Promise<void>;
 };
@@ -40,7 +40,7 @@ export type Engine = {
 const MAX_ERROR_BYTES = 3_000;
 
 export function shortError(message: string): string {
-  const text = message.replace(/\s+/g, " ").trim();
+  const text = message.replace(/\s+/g, ' ').trim();
 
   return text.length > MAX_ERROR_BYTES ? `${truncateToBytes(text, MAX_ERROR_BYTES)}…` : text;
 }
@@ -58,7 +58,7 @@ export function createHeadlessEngine(
   branch: BranchTarget | null = null,
 ): Engine {
   return {
-    mode: "headless",
+    mode: 'headless',
     close: async () => {},
     async run(commands, { write }) {
       // A missing file starts from a new document, which only makes sense for a write.
@@ -75,22 +75,22 @@ export function createHeadlessEngine(
       scriptCounter += 1;
 
       const script = join(config.tempDir, `script-${process.pid}-${scriptCounter}.json`);
-      const args = ["run"];
+      const args = ['run'];
 
       if (existsSync(file)) {
-        args.push("--in", file);
+        args.push('--in', file);
       }
 
       if (write) {
-        args.push("--out", file);
+        args.push('--out', file);
       }
 
       await Bun.write(script, JSON.stringify(commands));
 
       try {
         const child = Bun.spawn([config.figcraftBin, ...args, script], {
-          stdout: "pipe",
-          stderr: "pipe",
+          stdout: 'pipe',
+          stderr: 'pipe',
         });
         const [stdout, stderr, code] = await Promise.all([
           new Response(child.stdout).text(),
@@ -139,12 +139,12 @@ async function runOnBranchTab(
   try {
     await Bun.write(
       script,
-      JSON.stringify([{ command: "branch.open", params: { id: container.id } }, ...commands]),
+      JSON.stringify([{ command: 'branch.open', params: { id: container.id } }, ...commands]),
     );
 
     const child = Bun.spawn(
-      [config.figcraftBin, "run", "--in", container.path, "--out", temporary, script],
-      { stdout: "pipe", stderr: "pipe" },
+      [config.figcraftBin, 'run', '--in', container.path, '--out', temporary, script],
+      { stdout: 'pipe', stderr: 'pipe' },
     );
     const [stdout, stderr, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -185,8 +185,8 @@ export function withoutFirstStep(result: RunResult): RunResult {
 export function parseRunOutput(stdout: string, stderr: string, code: number): RunResult {
   const steps: Step[] = [];
 
-  for (const line of stdout.split("\n")) {
-    if (!line.startsWith("{")) {
+  for (const line of stdout.split('\n')) {
+    if (!line.startsWith('{')) {
       continue;
     }
 
@@ -198,15 +198,15 @@ export function parseRunOutput(stdout: string, stderr: string, code: number): Ru
       continue;
     }
 
-    if (typeof record.command !== "string") {
+    if (typeof record.command !== 'string') {
       continue;
     }
 
     if (record.ok === false) {
       return {
         ok: false,
-        error: shortError(String(record.error ?? "command failed")),
-        failedStep: typeof record.step === "number" ? record.step : null,
+        error: shortError(String(record.error ?? 'command failed')),
+        failedStep: typeof record.step === 'number' ? record.step : null,
       };
     }
 
@@ -236,7 +236,7 @@ export function createSessionEngine(
   config: Config,
   file: string,
   spawn: (config: Config) => LiveProcess = (settings) =>
-    Bun.spawn([settings.figcraftBin, "mcp"], { stdin: "pipe", stdout: "pipe", stderr: "inherit" }),
+    Bun.spawn([settings.figcraftBin, 'mcp'], { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }),
   branch: BranchTarget | null = null,
 ): Engine {
   let client: RpcClient | null = null;
@@ -251,7 +251,7 @@ export function createSessionEngine(
 
       return `${stat.mtimeMs}:${stat.size}`;
     } catch {
-      return "missing";
+      return 'missing';
     }
   };
 
@@ -293,18 +293,18 @@ export function createSessionEngine(
     );
 
     try {
-      await started.request("initialize", {
-        protocolVersion: "2024-11-05",
+      await started.request('initialize', {
+        protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: "figkit", version: "1" },
+        clientInfo: { name: 'figkit', version: '1' },
       });
-      started.notify("notifications/initialized");
+      started.notify('notifications/initialized');
 
       if (made) {
-        await started.tool("open_file", { path: made.path });
-        await started.tool("run_command", { command: "branch.open", params: { id: made.id } });
-      } else if (current !== "missing") {
-        await started.tool("open_file", { path: file });
+        await started.tool('open_file', { path: made.path });
+        await started.tool('run_command', { command: 'branch.open', params: { id: made.id } });
+      } else if (current !== 'missing') {
+        await started.tool('open_file', { path: file });
       }
     } catch (error) {
       started.stop();
@@ -326,7 +326,7 @@ export function createSessionEngine(
   const oneOff = createHeadlessEngine(config, file, branch);
 
   return {
-    mode: "headless",
+    mode: 'headless',
     async close() {
       stop();
     },
@@ -345,13 +345,13 @@ export function createSessionEngine(
       try {
         const session = await sync(write && branch !== null);
         // A failed batch is rolled back by FigCraft, so the open document stays the saved one.
-        const results = await session.tool("batch", { commands, onError: "abort" });
+        const results = await session.tool('batch', { commands, onError: 'abort' });
         const list = Array.isArray(results) ? results : [];
 
         if (write && container) {
           // On a branch tab save_file writes the container; the copy is written from it.
           try {
-            await session.tool("save_file", { path: container.path });
+            await session.tool('save_file', { path: container.path });
             await writeCopyFromContainer(container, file);
           } catch (error) {
             // The tab may now hold changes the copy does not: start again from the copy.
@@ -361,10 +361,10 @@ export function createSessionEngine(
 
           loaded = onDisk();
         } else if (write) {
-          await session.tool("save_file", { path: file });
+          await session.tool('save_file', { path: file });
           loaded = onDisk();
         } else {
-          const documents = await session.tool("run_command", { command: "doc.list" });
+          const documents = await session.tool('run_command', { command: 'doc.list' });
           const changed =
             Array.isArray(documents) &&
             documents.some(
@@ -402,7 +402,7 @@ export function createSessionEngine(
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
-type LiveProcess = Bun.Subprocess<"pipe", "pipe", "inherit">;
+type LiveProcess = Bun.Subprocess<'pipe', 'pipe', 'inherit'>;
 
 export type LiveDependencies = {
   resolvePort: (config: Config) => Promise<number | null>;
@@ -414,10 +414,10 @@ const liveDefaults: LiveDependencies = {
   resolvePort: ensureAppControl,
   acquireLock: acquireAppLock,
   spawn: (config, port) =>
-    Bun.spawn([config.figcraftBin, "mcp", "--attach", String(port)], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "inherit",
+    Bun.spawn([config.figcraftBin, 'mcp', '--attach', String(port)], {
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'inherit',
     }),
 };
 
@@ -430,7 +430,7 @@ export async function createLiveEngine(
 
   if (port === null) {
     throw new Error(
-      "the FigCraft app has no reachable control channel. Quit it and let figkit launch it, " +
+      'the FigCraft app has no reachable control channel. Quit it and let figkit launch it, ' +
         `or start it as "figcraft --control ${config.controlPort}". Headless mode needs no app.`,
     );
   }
@@ -453,12 +453,12 @@ export async function createLiveEngine(
   const client = new RpcClient(child, config.requestTimeoutMs);
 
   try {
-    await client.request("initialize", {
-      protocolVersion: "2024-11-05",
+    await client.request('initialize', {
+      protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: "figkit", version: "1" },
+      clientInfo: { name: 'figkit', version: '1' },
     });
-    client.notify("notifications/initialized");
+    client.notify('notifications/initialized');
   } catch (error) {
     client.stop();
     await lock.release();
@@ -474,20 +474,20 @@ export async function createLiveEngine(
       return;
     }
 
-    const documents = (await client.tool("run_command", { command: "doc.list" })) as
+    const documents = (await client.tool('run_command', { command: 'doc.list' })) as
       | { active?: boolean; path?: string }[]
       | undefined;
     const active = Array.isArray(documents) ? documents.find((entry) => entry.active) : undefined;
 
     if (active?.path !== file) {
-      await client.tool("open_file", { path: file });
+      await client.tool('open_file', { path: file });
     }
 
     documentReady = true;
   };
 
   return {
-    mode: "live",
+    mode: 'live',
     async close() {
       client.stop();
       await lock.release();
@@ -496,11 +496,11 @@ export async function createLiveEngine(
       try {
         await ensureDocument();
 
-        const results = await client.tool("batch", { commands, onError: "abort" });
+        const results = await client.tool('batch', { commands, onError: 'abort' });
         const list = Array.isArray(results) ? results : [];
 
         if (write) {
-          await client.tool("save_file", {});
+          await client.tool('save_file', {});
         }
 
         return {
@@ -544,32 +544,36 @@ class RpcClient {
 
       this.pending.set(id, {
         resolve: (value) => {
-          if (timer) clearTimeout(timer);
+          if (timer) {
+            clearTimeout(timer);
+          }
           resolve(value);
         },
         reject: (error) => {
-          if (timer) clearTimeout(timer);
+          if (timer) {
+            clearTimeout(timer);
+          }
           reject(error);
         },
       });
-      this.send({ jsonrpc: "2.0", id, method, params });
+      this.send({ jsonrpc: '2.0', id, method, params });
     });
   }
 
   notify(method: string): void {
-    this.send({ jsonrpc: "2.0", method });
+    this.send({ jsonrpc: '2.0', method });
   }
 
   /** Calls an upstream MCP tool and returns its JSON payload. Throws on a tool error. */
   async tool(name: string, args: Record<string, unknown>): Promise<unknown> {
-    const result = (await this.request("tools/call", { name, arguments: args })) as {
+    const result = (await this.request('tools/call', { name, arguments: args })) as {
       isError?: boolean;
       content?: { type?: string; text?: string }[];
     };
     const text = (result.content ?? [])
-      .filter((part) => part.type === "text" && typeof part.text === "string")
+      .filter((part) => part.type === 'text' && typeof part.text === 'string')
       .map((part) => part.text)
-      .join("\n");
+      .join('\n');
 
     if (result.isError) {
       throw new Error(text || `${name} failed`);
@@ -599,14 +603,14 @@ class RpcClient {
 
   private async pump(): Promise<void> {
     const decoder = new TextDecoder();
-    let buffer = "";
+    let buffer = '';
 
     for await (const chunk of this.child.stdout) {
       buffer += decoder.decode(chunk, { stream: true });
 
       let newline: number;
 
-      while ((newline = buffer.indexOf("\n")) >= 0) {
+      while ((newline = buffer.indexOf('\n')) >= 0) {
         this.receive(buffer.slice(0, newline));
         buffer = buffer.slice(newline + 1);
       }
@@ -617,7 +621,7 @@ class RpcClient {
 
   private failPending(): void {
     for (const entry of this.pending.values()) {
-      entry.reject(new Error("the FigCraft connection closed"));
+      entry.reject(new Error('the FigCraft connection closed'));
     }
 
     this.pending.clear();
@@ -636,7 +640,7 @@ class RpcClient {
       return;
     }
 
-    if (typeof message.id !== "number") {
+    if (typeof message.id !== 'number') {
       return;
     }
 
@@ -649,7 +653,7 @@ class RpcClient {
     this.pending.delete(message.id);
 
     if (message.error) {
-      entry.reject(new Error(message.error.message ?? "FigCraft returned an error"));
+      entry.reject(new Error(message.error.message ?? 'FigCraft returned an error'));
     } else {
       entry.resolve(message.result);
     }

@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { entryBytes, readArchive } from "./archive";
-import { highestClient, MAX_CLIENT, parseDocument } from "./document";
+import { entryBytes, readArchive } from './archive';
+import { highestClient, MAX_CLIENT, parseDocument } from './document';
 
 /** `<git-common-dir>/figkit/clients.json`: the next number and the branch that owns each one. */
 export type Registry = {
@@ -24,7 +24,7 @@ export type RegistryOptions = {
 const FIRST_CLIENT = 1024;
 
 export function registryPath(commonDir: string): string {
-  return join(commonDir, "figkit", "clients.json");
+  return join(commonDir, 'figkit', 'clients.json');
 }
 
 /** The registry, or null when no number was handed out yet. A corrupt file is an error. */
@@ -33,9 +33,9 @@ export async function readRegistry(commonDir: string): Promise<Registry | null> 
   let content: string;
 
   try {
-    content = await readFile(path, "utf8");
+    content = await readFile(path, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return null;
     }
 
@@ -55,7 +55,7 @@ export async function clientOwner(commonDir: string, client: number): Promise<st
 export async function claimClient(options: RegistryOptions, branch: string): Promise<number> {
   const path = registryPath(options.commonDir);
 
-  await mkdir(join(options.commonDir, "figkit"), { recursive: true });
+  await mkdir(join(options.commonDir, 'figkit'), { recursive: true });
 
   const release = await lock(`${path}.lock`, options.timeoutMs ?? 30_000);
 
@@ -87,7 +87,7 @@ async function seed(designFile: string | null): Promise<number> {
     return FIRST_CLIENT;
   }
 
-  const document = parseDocument(entryBytes(await readArchive(designFile), "document.json"));
+  const document = parseDocument(entryBytes(await readArchive(designFile), 'document.json'));
 
   return Math.max(FIRST_CLIENT - 1, highestClient(document)) + 1;
 }
@@ -113,10 +113,10 @@ function validate(path: string, content: string): Registry {
   const registry = value as Registry;
 
   if (
-    typeof registry !== "object" ||
+    typeof registry !== 'object' ||
     registry === null ||
     !Number.isInteger(registry.next) ||
-    typeof registry.owners !== "object" ||
+    typeof registry.owners !== 'object' ||
     registry.owners === null ||
     Array.isArray(registry.owners)
   ) {
@@ -124,7 +124,7 @@ function validate(path: string, content: string): Registry {
   }
 
   for (const [key, owner] of Object.entries(registry.owners)) {
-    if (!/^\d+$/.test(key) || Number(key) >= registry.next || typeof owner !== "string") {
+    if (!/^\d+$/.test(key) || Number(key) >= registry.next || typeof owner !== 'string') {
       fail();
     }
   }
@@ -139,7 +139,7 @@ async function lock(path: string, timeoutMs: number): Promise<() => Promise<void
 
   for (;;) {
     try {
-      const handle = await open(path, "wx");
+      const handle = await open(path, 'wx');
 
       try {
         await handle.writeFile(`${token}\n`);
@@ -149,7 +149,7 @@ async function lock(path: string, timeoutMs: number): Promise<() => Promise<void
 
       return async () => {
         try {
-          if ((await readFile(path, "utf8")).trim() === token) {
+          if ((await readFile(path, 'utf8')).trim() === token) {
             await unlink(path);
           }
         } catch {
@@ -157,7 +157,7 @@ async function lock(path: string, timeoutMs: number): Promise<() => Promise<void
         }
       };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         throw error;
       }
     }
@@ -190,7 +190,7 @@ async function takeOver(path: string, dead: number, token: string): Promise<void
   const marker = `${path}.takeover`;
 
   try {
-    const handle = await open(marker, "wx");
+    const handle = await open(marker, 'wx');
 
     try {
       await handle.writeFile(`${token}\n`);
@@ -198,7 +198,7 @@ async function takeOver(path: string, dead: number, token: string): Promise<void
       await handle.close();
     }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
       throw error;
     }
 
@@ -224,7 +224,7 @@ async function takeOver(path: string, dead: number, token: string): Promise<void
 
 async function readOwner(path: string): Promise<number | null> {
   try {
-    const pid = Number((await readFile(path, "utf8")).split(":", 1)[0]?.trim());
+    const pid = Number((await readFile(path, 'utf8')).split(':', 1)[0]?.trim());
 
     return Number.isInteger(pid) && pid > 0 ? pid : null;
   } catch {
@@ -238,6 +238,6 @@ function isAlive(pid: number): boolean {
 
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
   }
 }

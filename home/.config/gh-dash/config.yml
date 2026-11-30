@@ -69,5 +69,5 @@ theme:
       showSeparator: true
       compact: false
 pager:
-  diff: ""
+  diff: ''
 confirmQuit: false

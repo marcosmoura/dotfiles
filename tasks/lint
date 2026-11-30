@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Lint every shell file: shellcheck and bash -n for bash, zsh -n for zsh, shfmt for both"
+#MISE description="Lint shell files (shellcheck, bash -n, zsh -n, shfmt), then Oxc: oxfmt --check and oxlint"
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-need shellcheck shfmt zsh
+need shellcheck shfmt zsh oxfmt oxlint
 cd "$ROOT"
 
 bash_files=()
@@ -38,5 +38,13 @@ done
 step "shfmt: formatting"
 shfmt -d "${bash_files[@]}" "${zsh_files[@]}" || failed=1
 
+# Options come from .oxfmtrc.json. Lists the files `mise run format` would change.
+step "oxfmt: formatting"
+oxfmt --check . || failed=1
+
+# Options come from .oxlintrc.json
+step "oxlint"
+oxlint . || failed=1
+
 [[ "$failed" -eq 0 ]] || die "lint found problems; 'mise run format' fixes the formatting ones"
-ok "${#bash_files[@]} bash and ${#zsh_files[@]} zsh files are clean"
+ok "${#bash_files[@]} bash and ${#zsh_files[@]} zsh files are clean, and oxfmt and oxlint pass"
