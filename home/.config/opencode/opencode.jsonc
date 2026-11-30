@@ -1,27 +1,106 @@
 {
-  "model": "anthropic/claude-opus-5-5",
+  "model": "claude-agent/sonnet",
 
   "agents": {
-    "title": {
-      "model": "anthropic/claude-haiku-5-5#low",
+    "title": { "model": "claude-agent/haiku#low" },
+    "build": { "model": "claude-agent/sonnet#medium" },
+    "compaction": { "model": "claude-agent/opus#high" },
+    "plan": { "model": "claude-agent/opus#medium" },
+    "explore": { "model": "claude-agent/haiku#low" },
+    "general": { "model": "claude-agent/sonnet#medium" },
+  },
+
+  // Hidden and renamed models.
+  "providers": {
+    // Hidden: -fast models and older versions of each model.
+    "anthropic": {
+      "models": {
+        "claude-fable-5": { "disabled": true },
+        "claude-fable-5-1": { "disabled": true },
+        "claude-fable-5-2-fast": { "disabled": true },
+        "claude-haiku-4-5": { "disabled": true },
+        "claude-haiku-4-5-20251001": { "disabled": true },
+        "claude-opus-4-6": { "disabled": true },
+        "claude-opus-4-7": { "disabled": true },
+        "claude-opus-4-8": { "disabled": true },
+        "claude-opus-4-8-fast": { "disabled": true },
+        "claude-opus-5": { "disabled": true },
+        "claude-opus-5-fast": { "disabled": true },
+        "claude-opus-5-5-fast": { "disabled": true },
+        "claude-sonnet-4-6": { "disabled": true },
+        "claude-sonnet-5": { "disabled": true },
+      },
     },
-    "build": {
-      "model": "anthropic/claude-opus-5-5#high",
+
+    // Keep only the short aliases (fable, haiku, opus, sonnet).
+    "claude-agent": {
+      "models": {
+        "claude-fable-5": { "disabled": true },
+        "claude-fable-5-1": { "disabled": true },
+        "claude-haiku-4-5-20251001": { "disabled": true },
+        "claude-opus-4-6": { "disabled": true },
+        "claude-opus-4-7": { "disabled": true },
+        "claude-opus-4-8": { "disabled": true },
+        "claude-opus-5": { "disabled": true },
+        "claude-sonnet-4-6": { "disabled": true },
+        "claude-sonnet-5": { "disabled": true },
+      },
     },
-    "compaction": {
-      "model": "anthropic/claude-opus-5-5#high",
+
+    // Hidden: Meta models (Muse Spark), older versions of each model, and
+    // models another provider also offers.
+    "opencode-go": {
+      "models": {
+        "claude-haiku-5-5": { "disabled": true },
+        "gemini-4-argon": { "disabled": true },
+        "gpt-5.6-luna": { "disabled": true },
+        "hy3": { "disabled": true },
+        "hy4-preview": { "disabled": true },
+        "kimi-k2.7-code": { "disabled": true },
+        "kimi-k3": { "disabled": true },
+        "minimax-m3": { "disabled": true },
+        "muse-spark-1.2-contributor": { "disabled": true },
+        "muse-spark-1.3-contributor": { "disabled": true },
+        "qwen3.7-plus": { "disabled": true },
+        "qwen3.8-max": { "disabled": true },
+      },
     },
-    "explorer": {
-      "model": "anthropic/claude-haiku-5-5#low",
-    },
-    "worker": {
-      "model": "anthropic/claude-sonnet-5-5#high",
-    },
-    "reviewer": {
-      "model": "anthropic/claude-opus-5-5#high",
-    },
-    "spec-reviewer": {
-      "model": "anthropic/claude-opus-5-5#high",
+
+    "google": {
+      "models": {
+        // Effort families folded by tools/opencode/antigravity-efforts.
+        "antigravity-claude-opus-5-5": { "disabled": true },
+        "antigravity-claude-sonnet-5-5": { "disabled": true },
+        "antigravity-gemini-3.8-flash": { "disabled": true },
+        "antigravity-gemini-4-argon": { "disabled": true },
+        "antigravity-gemini-4-hydrogen-tiered": { "disabled": true },
+
+        // Hidden Antigravity models that have no effort family to fold into.
+        "antigravity-gemini-3.5-flash-lite": { "disabled": true },
+        "antigravity-gpt-oss-120b-medium": { "disabled": true },
+
+        // Native Gemini API models need a Gemini API key; the Antigravity sign-in
+        // gets "Permission denied on the service" there, so hide them.
+        "deep-research-max-preview-04-2026": { "disabled": true },
+        "deep-research-preview-04-2026": { "disabled": true },
+        "gemini-2.5-flash-lite": { "disabled": true },
+        "gemini-3-flash-preview": { "disabled": true },
+        "gemini-3.1-pro-preview": { "disabled": true },
+        "gemini-3.1-pro-preview-customtools": { "disabled": true },
+        "gemini-3.5-flash-lite": { "disabled": true },
+        "gemini-3.6-flash": { "disabled": true },
+        "gemini-3.8-flash": { "disabled": true },
+        "gemini-4-argon": { "disabled": true },
+        "gemini-4-carbon": { "disabled": true },
+        "gemini-4-hydrogen": { "disabled": true },
+        "gemini-4-neon": { "disabled": true },
+        "gemini-flash-latest": { "disabled": true },
+        "gemini-flash-lite-latest": { "disabled": true },
+        "gemini-pro-latest": { "disabled": true },
+        "gemini-robotics-er-2-preview": { "disabled": true },
+        "gemma-4-26b-a4b-it": { "disabled": true },
+        "gemma-4-31b-it": { "disabled": true },
+      },
     },
   },
 
@@ -100,6 +179,10 @@
   ],
 
   "plugins": [
+    "opencode-antigravity-auth@2.1.2",
+    // Folds each Antigravity tier family into one model with effort variants.
+    // Keep it after opencode-antigravity-auth: it builds on that plugin's models.
+    "~/Projects/dotfiles/tools/opencode/antigravity-efforts",
     "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/model-profiles",
     "~/Projects/dotfiles/tools/opencode/subagents",

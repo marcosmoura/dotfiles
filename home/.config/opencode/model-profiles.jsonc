@@ -1,54 +1,30 @@
 {
   "profiles": {
-    "opencode-free": {
-      "description": "Free OpenCode models",
-      "color": "#fab283",
-      "model": "opencode/deepseek-v4.1-flash-free#high",
-      "agents": {
-        "title": {
-          "model": "opencode/deepseek-v4.1-flash-free#low",
-        },
-        "plan": {
-          "model": "opencode/deepseek-v4.1-flash-free#high",
-        },
-        "build": {
-          "model": "opencode/deepseek-v4.1-flash-free#high",
-        },
-        "explore": {
-          "model": "opencode/deepseek-v4.1-flash-free#low",
-        },
-        "compaction": {
-          "model": "opencode/deepseek-v4.1-flash-free#high",
-        },
-        "general": {
-          "model": "opencode/deepseek-v4.1-flash-free#high",
-        },
-      },
-    },
-
     "opencode-go": {
       "description": "OpenCode Go Plan",
       "color": "#fab283",
       "model": "opencode-go/deepseek-v4.1-flash#high",
       "agents": {
-        "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "plan": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
-        "build": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
-        "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "compaction": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
-        "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
+        "title": { "model": "opencode-go/deepseek-v4.1-flash#low" },
+        "plan": { "model": "opencode-go/deepseek-v4.1-flash#high" },
+        "build": { "model": "opencode-go/deepseek-v4.1-flash#high" },
+        "explore": { "model": "opencode-go/deepseek-v4.1-flash#low" },
+        "compaction": { "model": "opencode-go/deepseek-v4.1-flash#high" },
+        "general": { "model": "opencode-go/deepseek-v4.1-flash#high" },
+      },
+    },
+
+    "gemini": {
+      "description": "Gemini Models",
+      "color": "#d97757",
+      "model": "google/antigravity-gemini-4-neon#high",
+      "agents": {
+        "title": { "model": "google/antigravity-gemini-4-hydrogen#low" },
+        "plan": { "model": "google/antigravity-gemini-4-neon#high" },
+        "build": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
+        "explore": { "model": "google/antigravity-gemini-4-hydrogen#low" },
+        "compaction": { "model": "google/antigravity-gemini-4-neon#high" },
+        "general": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
       },
     },
 
@@ -57,24 +33,12 @@
       "color": "#d97757",
       "model": "claude-agent/sonnet#medium",
       "agents": {
-        "title": {
-          "model": "claude-agent/haiku#low",
-        },
-        "plan": {
-          "model": "claude-agent/opus#medium",
-        },
-        "build": {
-          "model": "claude-agent/sonnet#medium",
-        },
-        "explore": {
-          "model": "claude-agent/haiku#low",
-        },
-        "compaction": {
-          "model": "claude-agent/opus#high",
-        },
-        "general": {
-          "model": "claude-agent/sonnet#medium",
-        },
+        "title": { "model": "claude-agent/haiku#low" },
+        "plan": { "model": "claude-agent/opus#medium" },
+        "build": { "model": "claude-agent/sonnet#medium" },
+        "explore": { "model": "claude-agent/haiku#low" },
+        "compaction": { "model": "claude-agent/opus#high" },
+        "general": { "model": "claude-agent/sonnet#medium" },
       },
     },
 
@@ -98,24 +62,12 @@
       "color": "#e4a089",
       "model": "claude-agent/opus#medium",
       "agents": {
-        "title": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "plan": {
-          "model": "claude-agent/opus#medium",
-        },
-        "build": {
-          "model": "claude-agent/opus#medium",
-        },
-        "explore": {
-          "model": "opencode-go/deepseek-v4.1-flash#low",
-        },
-        "compaction": {
-          "model": "claude-agent/opus#high",
-        },
-        "general": {
-          "model": "opencode-go/deepseek-v4.1-flash#high",
-        },
+        "title": { "model": "opencode-go/deepseek-v4.1-flash#low" },
+        "plan": { "model": "claude-agent/opus#medium" },
+        "build": { "model": "claude-agent/opus#medium" },
+        "explore": { "model": "opencode-go/deepseek-v4.1-flash#low" },
+        "compaction": { "model": "claude-agent/opus#high" },
+        "general": { "model": "opencode-go/deepseek-v4.1-flash#high" },
       },
     },
   },
