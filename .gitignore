@@ -85,6 +85,7 @@ home/.gemini/*
 !home/.gemini/config/
 home/.gemini/config/*
 !home/.gemini/config/config.json
+home/.gemini/config/mcp_config.json
 !home/.gemini/antigravity-cli/
 home/.gemini/antigravity-cli/*
 !home/.gemini/antigravity-cli/settings.json
