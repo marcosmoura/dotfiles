@@ -19,6 +19,7 @@ function makeHost(
   options: {
     model?: Model;
     quota?: () => Promise<Quota>;
+    antigravityFallback?: (modelID: string) => Promise<Quota>;
     cached?: Record<string, unknown>;
     spend?: () => Promise<number | undefined>;
   } = {},
@@ -94,6 +95,8 @@ function makeHost(
     context as never,
     () => ({ name: 'go', color: '#ff8800' }),
     options.spend ?? (async () => undefined),
+    options.antigravityFallback ??
+      (async () => ({ status: 'unsupported', hint: 'Antigravity OAuth' })),
   );
   cleanups.push(cleanup);
 
@@ -316,53 +319,85 @@ describe('quota sidebar cache', () => {
     expect(host.calls).toEqual(['anthropic']);
   });
 
-  const ANTIGRAVITY_QUOTA: Quota = {
+  const ANTIGRAVITY_GEMINI: Quota = {
     status: 'ok',
     meters: [
-      { label: 'Claude', percent: 10 },
-      { label: 'Gemini Pro', percent: 20 },
-      { label: 'Gemini Flash', percent: 30 },
+      { label: '5h', percent: 10 },
+      { label: '7d', percent: 20 },
     ],
   };
 
-  test('an Antigravity model sends its ID and shows every pool', async () => {
+  const ANTIGRAVITY_3P: Quota = {
+    status: 'ok',
+    meters: [
+      { label: '5h', percent: 30 },
+      { label: '7d', percent: 40 },
+    ],
+  };
+
+  test('an Antigravity model sends its ID and shows 5h and 7d for its pool', async () => {
     const host = makeHost({
-      model: { providerID: 'google', modelID: 'antigravity-claude-sonnet-4-5' },
-      quota: async () => ANTIGRAVITY_QUOTA,
+      model: { providerID: 'google', modelID: 'antigravity-gemini-4-neon' },
+      quota: async () => ANTIGRAVITY_GEMINI,
     });
     const { frame } = await frameOf(host);
     expect(frame[1]).toBe('Model Provider: Google');
-    expect(frame[2]).toBe('● Claude 10% · Gemini Pro 20% · Gemini Flash 30%');
-    expect(host.inputs).toEqual([
-      { providerID: 'google', modelID: 'antigravity-claude-sonnet-4-5' },
-    ]);
+    expect(frame[2]).toBe('● 5h 10% · 7d 20%');
+    expect(host.inputs).toEqual([{ providerID: 'google', modelID: 'antigravity-gemini-4-neon' }]);
   });
 
-  test('Antigravity models share one entry, apart from native Google', async () => {
+  test('Antigravity models share a cache entry per pool, apart from native Google', async () => {
     const native: Quota = { status: 'unsupported', hint: 'API key' };
     const host = makeHost({
-      model: { providerID: 'google', modelID: 'antigravity-claude-sonnet-4-5' },
-      quota: async () =>
-        host.inputs.at(-1)?.modelID?.startsWith('antigravity-') ? ANTIGRAVITY_QUOTA : native,
+      model: { providerID: 'google', modelID: 'antigravity-gemini-4-neon' },
+      quota: async () => {
+        const modelID = host.inputs.at(-1)?.modelID;
+        if (!modelID) {
+          return native;
+        }
+        return modelID.includes('claude') ? ANTIGRAVITY_3P : ANTIGRAVITY_GEMINI;
+      },
     });
     const { setup } = await frameOf(host);
 
-    host.select({ providerID: 'google', modelID: 'antigravity-gemini-3-pro' });
+    // Another Gemini Antigravity model reuses the Gemini pool cache entry.
+    host.select({ providerID: 'google', modelID: 'antigravity-gemini-4-hydrogen' });
     await flush();
     await setup.renderOnce();
-    expect(lines(setup.captureCharFrame())[2]).toBe(
-      '● Claude 10% · Gemini Pro 20% · Gemini Flash 30%',
-    );
+    expect(lines(setup.captureCharFrame())[2]).toBe('● 5h 10% · 7d 20%');
     expect(host.inputs).toHaveLength(1);
+
+    // Switching to Claude uses the 3p pool entry.
+    host.select({ providerID: 'google', modelID: 'antigravity-claude-opus-5-5' });
+    await flush();
+    await setup.renderOnce();
+    expect(lines(setup.captureCharFrame())[2]).toBe('● 5h 30% · 7d 40%');
+    expect(host.inputs).toHaveLength(2);
 
     host.select({ providerID: 'google', modelID: 'gemini-2.5-pro' });
     await flush();
     await setup.renderOnce();
     expect(lines(setup.captureCharFrame())[2]).toBe('API key');
     expect(host.inputs).toEqual([
-      { providerID: 'google', modelID: 'antigravity-claude-sonnet-4-5' },
+      { providerID: 'google', modelID: 'antigravity-gemini-4-neon' },
+      { providerID: 'google', modelID: 'antigravity-claude-opus-5-5' },
       { providerID: 'google' },
     ]);
+  });
+
+  test('falls back to the TUI pool reader when the server returns unsupported for Antigravity', async () => {
+    const fallbackCalls: string[] = [];
+    const host = makeHost({
+      model: { providerID: 'google', modelID: 'antigravity-gemini-4-neon' },
+      quota: async () => ({ status: 'unsupported' }),
+      antigravityFallback: async (modelID) => {
+        fallbackCalls.push(modelID);
+        return ANTIGRAVITY_GEMINI;
+      },
+    });
+    const { frame } = await frameOf(host);
+    expect(frame[2]).toBe('● 5h 10% · 7d 20%');
+    expect(fallbackCalls).toEqual(['antigravity-gemini-4-neon']);
   });
 
   test('cleanup unregisters the slot and the idle listener', () => {

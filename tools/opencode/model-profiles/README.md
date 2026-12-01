@@ -125,13 +125,13 @@ reset of the most constrained window. Collapsing the section hides the
 provider line. Claude Ultra (recorded by Claude Code as Max on a 20x tier) has
 no five-hour window, so its `5h` meter is left out.
 
-| Provider       | Source                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
-| `claude-agent` | Claude Code's login (macOS Keychain, `Claude Code-credentials`), `api.anthropic.com/api/oauth/usage`   |
-| `anthropic`    | Same endpoint when signed in with OAuth; with an API key, the per-minute rate limits (see below)       |
-| `opencode-go`  | The provider's own API key, `opencode.ai/zen/go/v1/usage` (OpenCode's own source): 5h, weekly, monthly |
-| `opencode`     | OpenCode's `experimental.usage.limits`: the Console budgets that cover the provider                    |
-| `google`       | `antigravity-*` models only: the Google OAuth token, Antigravity's `fetchAvailableModels` (see below)  |
+| Provider       | Source                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude-agent` | Claude Code's login (macOS Keychain, `Claude Code-credentials`), `api.anthropic.com/api/oauth/usage`                                                                     |
+| `anthropic`    | Same endpoint when signed in with OAuth; with an API key, the per-minute rate limits (see below)                                                                         |
+| `opencode-go`  | The provider's own API key, `opencode.ai/zen/go/v1/usage` (OpenCode's own source): 5h, weekly, monthly                                                                   |
+| `opencode`     | OpenCode's `experimental.usage.limits`: the Console budgets that cover the provider                                                                                      |
+| `google`       | `antigravity-*` models only: the Google OAuth token (or `antigravity-accounts.json` pool), Antigravity's `retrieveUserQuotaSummary` / `fetchAvailableModels` (see below) |
 
 OpenCode Go is read by the server half with the Go API key, so it needs no
 Console sign-in. OpenCode's `experimental.usage.limits` returns Zen budgets
@@ -142,12 +142,15 @@ and a Zen provider no budget covers shows `no budget`. Any other provider
 lookup shows `unavailable`.
 
 Antigravity models (`google/antigravity-*`, served by `opencode-antigravity-auth`)
-are read by the server half with the `google` integration's OAuth token from
-`daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels`, the source
-that plugin uses. Models are grouped into three pools, shown as `Claude`,
-`Gemini Pro` and `Gemini Flash`; each pool reports its most used model and that
-model's reset. Every Antigravity model shares one answer, kept apart from native
-Google models. Without an OAuth sign-in the line shows `Antigravity OAuth`.
+are read using the `google` integration's OAuth token when connected, or
+otherwise from `opencode-antigravity-auth`'s `~/.config/opencode/antigravity-accounts.json`
+account pool (with the TUI falling back to the pool reader if an older server
+half is still running). They query `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`
+for the selected model's quota pool (`Gemini` vs `Claude and GPT`) and display
+its `5h` and `7d` windows, falling back to `fetchAvailableModels` (`5h` only)
+when the summary endpoint returns no buckets. Antigravity models share a cache
+entry per pool, kept apart from native Google models. Without an OAuth sign-in
+or pool account the line shows `Antigravity OAuth`.
 
 An Anthropic API key has no quota, only per-minute rate limits. The server
 half reads them from the `anthropic-ratelimit-*` headers of each Anthropic

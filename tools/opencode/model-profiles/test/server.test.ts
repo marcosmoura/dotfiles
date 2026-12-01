@@ -1,6 +1,15 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import serverEntry from '../index.js';
+import {
+  ANTIGRAVITY_LOAD_CODE_ASSIST_URL,
+  ANTIGRAVITY_QUOTA_SUMMARY_URL,
+  ANTIGRAVITY_USAGE_URL,
+  GOOGLE_OAUTH_TOKEN_URL,
+} from '../src/quota.js';
 import { ModelProfilesRpc } from '../src/rpc.js';
 import {
   CLAUDE_USAGE_BACKOFF,
@@ -179,25 +188,97 @@ describe('lookupQuota', () => {
     },
   };
 
-  test('an Antigravity model reads its pools with the Google OAuth token', async () => {
+  const ANTIGRAVITY_SUMMARY = {
+    groups: [
+      {
+        displayName: 'Gemini Models',
+        buckets: [
+          { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9 },
+          { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.75 },
+        ],
+      },
+      {
+        displayName: 'Claude and GPT models',
+        buckets: [
+          { bucketId: '3p-5h', window: '5h', remainingFraction: 0.5 },
+          { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0.8 },
+        ],
+      },
+    ],
+  };
+
+  test('an Antigravity model reads 5h and 7d from summary with the Google OAuth token', async () => {
     const seen: string[] = [];
     const { value } = deps({
       fetch: async (url, init) => {
         seen.push(`${init?.method} ${url} ${new Headers(init?.headers).get('authorization')}`);
-        return new Response(JSON.stringify(ANTIGRAVITY_USAGE));
+        if (url === ANTIGRAVITY_LOAD_CODE_ASSIST_URL) {
+          return new Response(JSON.stringify({ cloudaicompanionProject: 'proj-1' }));
+        }
+        return new Response(JSON.stringify(ANTIGRAVITY_SUMMARY));
       },
     });
     expect(await lookupQuota('google', value, 'antigravity-claude-sonnet-4-5')).toEqual({
       status: 'ok',
       meters: [
-        { label: 'Claude', percent: 50 },
-        { label: 'Gemini Pro', percent: 0 },
-        { label: 'Gemini Flash', percent: 75 },
+        { label: '5h', percent: 50 },
+        { label: '7d', percent: 19.999999999999996 },
       ],
     });
     expect(seen).toEqual([
-      'POST https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels Bearer tok',
+      `POST ${ANTIGRAVITY_LOAD_CODE_ASSIST_URL} Bearer tok`,
+      `POST ${ANTIGRAVITY_QUOTA_SUMMARY_URL} Bearer tok`,
     ]);
+  });
+
+  test('an Antigravity model falls back to fetchAvailableModels when summary fails', async () => {
+    const seen: string[] = [];
+    const { value } = deps({
+      fetch: async (url) => {
+        seen.push(url);
+        if (url === ANTIGRAVITY_QUOTA_SUMMARY_URL) {
+          return new Response('', { status: 404 });
+        }
+        return new Response(JSON.stringify(ANTIGRAVITY_USAGE));
+      },
+    });
+    expect(await lookupQuota('google', value, 'antigravity-claude-sonnet-4-5')).toEqual({
+      status: 'ok',
+      meters: [{ label: '5h', percent: 50 }],
+    });
+    expect(seen).toEqual([
+      ANTIGRAVITY_LOAD_CODE_ASSIST_URL,
+      ANTIGRAVITY_QUOTA_SUMMARY_URL,
+      ANTIGRAVITY_USAGE_URL,
+    ]);
+  });
+
+  test('an Antigravity model falls back to the antigravity-accounts pool when Google has no native connection', async () => {
+    let tokenRequests = 0;
+    const { value } = deps({
+      credentialOf: async () => undefined,
+      antigravityAccount: async () => ({ refreshToken: 'rt-pool', projectId: 'proj-pool' }),
+      antigravityOAuthClient: async () => ({ clientId: 'cid', clientSecret: 'csec' }),
+      fetch: async (url, init) => {
+        if (url === GOOGLE_OAUTH_TOKEN_URL) {
+          tokenRequests += 1;
+          return new Response(JSON.stringify({ access_token: 'pool-access', expires_in: 3600 }));
+        }
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer pool-access');
+        expect(init?.body).toBe('{"project":"proj-pool"}');
+        return new Response(JSON.stringify(ANTIGRAVITY_SUMMARY));
+      },
+    });
+    expect(await lookupQuota('google', value, 'antigravity-gemini-4-neon')).toEqual({
+      status: 'ok',
+      meters: [
+        { label: '5h', percent: 9.999999999999998 },
+        { label: '7d', percent: 25 },
+      ],
+    });
+    // Cached access token is reused on subsequent lookups.
+    await lookupQuota('google', value, 'antigravity-claude-opus-5-5');
+    expect(tokenRequests).toBe(1);
   });
 
   test('a native Google model does not ask Antigravity', async () => {
@@ -327,6 +408,23 @@ describe('cachedClaudeAgentQuota', () => {
 describe('serverPlugin', () => {
   type Handler = (input: { model: { providerID: string }; response: { headers: Headers } }) => void;
 
+  let configDir = '';
+  const prevConfigDir = process.env.OPENCODE_CONFIG_DIR;
+
+  beforeAll(() => {
+    configDir = mkdtempSync(join(tmpdir(), 'model-profiles-server-'));
+    process.env.OPENCODE_CONFIG_DIR = configDir;
+  });
+
+  afterAll(() => {
+    if (prevConfigDir === undefined) {
+      delete process.env.OPENCODE_CONFIG_DIR;
+    } else {
+      process.env.OPENCODE_CONFIG_DIR = prevConfigDir;
+    }
+    rmSync(configDir, { recursive: true, force: true });
+  });
+
   function makeContext(
     connection: unknown = { id: 'conn' },
     credential: unknown = { type: 'key', key: 'k' },
@@ -449,5 +547,14 @@ describe('serverPlugin', () => {
     expect(await disconnected.state.rpc!.quota({ providerID: 'anthropic' })).toEqual({
       status: 'unsupported',
     });
+
+    // Ensure an invalid antigravity-accounts.json file doesn't throw or bypass unsupported.
+    writeFileSync(join(configDir, 'antigravity-accounts.json'), '{}');
+    expect(
+      await disconnected.state.rpc!.quota({
+        providerID: 'google',
+        modelID: 'antigravity-gemini-4-neon',
+      }),
+    ).toEqual({ status: 'unsupported', hint: 'Antigravity OAuth' });
   });
 });

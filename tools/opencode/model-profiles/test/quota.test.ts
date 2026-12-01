@@ -3,11 +3,22 @@ import { describe, expect, test } from 'bun:test';
 import {
   claudeCodeLogin,
   ANTHROPIC_COST_URL,
+  ANTIGRAVITY_LOAD_CODE_ASSIST_URL,
+  ANTIGRAVITY_QUOTA_SUMMARY_URL,
   ANTIGRAVITY_USAGE_URL,
   ANTIGRAVITY_USER_AGENT,
+  GOOGLE_OAUTH_TOKEN_URL,
+  antigravityPool,
+  fetchAntigravityProjectId,
+  fetchAntigravityQuota,
   fetchAntigravityUsage,
   isAntigravityModel,
+  parseAntigravityAccounts,
+  parseAntigravityQuotaSummary,
+  parseAntigravityRefreshParts,
   parseAntigravityUsage,
+  parseLoadCodeAssistProject,
+  refreshGoogleAccessToken,
   expireMeters,
   fetchAnthropicMonthSpend,
   fetchAnthropicUsage,
@@ -443,5 +454,214 @@ describe('Antigravity usage', () => {
     await expect(fetchAntigravityUsage('tok', respond({}, 403))).rejects.toThrow(
       'Antigravity usage: HTTP 403',
     );
+  });
+
+  test('maps Antigravity models to their quota pool', () => {
+    expect(antigravityPool('antigravity-gemini-4-neon')).toBe('gemini');
+    expect(antigravityPool('antigravity-gemini-3.8-flash')).toBe('gemini');
+    expect(antigravityPool('antigravity-claude-opus-5-5')).toBe('3p');
+    expect(antigravityPool('antigravity-gpt-oss-120b-medium')).toBe('3p');
+  });
+
+  test('parses 5h and 7d windows from retrieveUserQuotaSummary for the selected pool', () => {
+    const summary = {
+      groups: [
+        {
+          displayName: 'Gemini Models',
+          buckets: [
+            {
+              bucketId: 'gemini-weekly',
+              window: 'weekly',
+              remainingFraction: 0.8,
+              resetTime: RESET_B,
+            },
+            {
+              bucketId: 'gemini-5h',
+              window: '5h',
+              remainingFraction: 0.4,
+              resetTime: RESET_A,
+            },
+          ],
+        },
+        {
+          displayName: 'Claude and GPT models',
+          buckets: [
+            {
+              bucketId: '3p-weekly',
+              window: 'weekly',
+              remainingFraction: 0.5,
+              resetTime: RESET_B,
+            },
+            {
+              bucketId: '3p-5h',
+              window: '5h',
+              remainingFraction: 1,
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAntigravityQuotaSummary(summary, 'antigravity-gemini-4-neon')).toEqual([
+      { label: '5h', percent: 60, resetsAt: Date.parse(RESET_A) },
+      { label: '7d', percent: 19.999999999999996, resetsAt: Date.parse(RESET_B) },
+    ]);
+    expect(parseAntigravityQuotaSummary(summary, 'antigravity-claude-opus-5-5')).toEqual([
+      { label: '5h', percent: 0 },
+      { label: '7d', percent: 50, resetsAt: Date.parse(RESET_B) },
+    ]);
+  });
+
+  test('handles nested quotaSummary, missing fractions with resetTime, and rejects invalid bodies', () => {
+    expect(
+      parseAntigravityQuotaSummary(
+        {
+          quotaSummary: {
+            groups: [
+              {
+                displayName: 'Gemini Models',
+                buckets: [
+                  { bucketId: 'gemini-5h', displayName: 'Five Hour Limit', resetTime: RESET_A },
+                  {
+                    bucketId: 'gemini-weekly',
+                    displayName: 'Weekly Limit',
+                    remaining: { remainingFraction: 0.25 },
+                    disabled: true,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        'antigravity-gemini-4-hydrogen',
+      ),
+    ).toEqual([{ label: '5h', percent: 100, resetsAt: Date.parse(RESET_A), limited: true }]);
+
+    for (const bad of [null, [], 'x', {}, { groups: 'bad' }]) {
+      expect(() => parseAntigravityQuotaSummary(bad)).toThrow(
+        'unexpected Antigravity quota summary',
+      );
+    }
+  });
+
+  test('fetchAntigravityQuota prefers retrieveUserQuotaSummary and falls back to fetchAvailableModels', async () => {
+    const summaryCalls: Array<{ url: string; body: string | undefined }> = [];
+    const meters = await fetchAntigravityQuota(
+      'tok',
+      async (url, init) => {
+        summaryCalls.push({ url, body: init?.body as string | undefined });
+        return new Response(
+          JSON.stringify({
+            groups: [
+              {
+                displayName: 'Gemini Models',
+                buckets: [
+                  { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.9 },
+                  { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.75 },
+                ],
+              },
+            ],
+          }),
+        );
+      },
+      { modelID: 'antigravity-gemini-4-neon', projectId: 'proj-1' },
+    );
+    expect(meters).toEqual([
+      { label: '5h', percent: 9.999999999999998 },
+      { label: '7d', percent: 25 },
+    ]);
+    expect(summaryCalls).toEqual([
+      { url: ANTIGRAVITY_QUOTA_SUMMARY_URL, body: '{"project":"proj-1"}' },
+    ]);
+
+    const fallbackCalls: string[] = [];
+    const fallback = await fetchAntigravityQuota(
+      'tok',
+      async (url) => {
+        fallbackCalls.push(url);
+        if (url === ANTIGRAVITY_QUOTA_SUMMARY_URL) {
+          return new Response('', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({
+            models: {
+              'gemini-3-pro': { quotaInfo: { remainingFraction: 0.5, resetTime: RESET_A } },
+            },
+          }),
+        );
+      },
+      { modelID: 'antigravity-gemini-4-neon' },
+    );
+    expect(fallback).toEqual([{ label: '5h', percent: 50, resetsAt: Date.parse(RESET_A) }]);
+    expect(fallbackCalls).toEqual([ANTIGRAVITY_QUOTA_SUMMARY_URL, ANTIGRAVITY_USAGE_URL]);
+  });
+
+  test('parses antigravity-accounts.json, refresh parts, loadCodeAssist and OAuth refresh', async () => {
+    const accountsJson = JSON.stringify({
+      version: 4,
+      activeIndex: 0,
+      activeIndexByFamily: { gemini: 1, claude: 0 },
+      accounts: [
+        { refreshToken: 'rt-claude', projectId: 'p-claude', enabled: true },
+        {
+          refreshToken: 'rt-gemini',
+          projectId: 'p-raw',
+          managedProjectId: 'p-managed',
+          enabled: true,
+        },
+      ],
+    });
+    expect(parseAntigravityAccounts(accountsJson, 'antigravity-gemini-4-neon')).toEqual({
+      refreshToken: 'rt-gemini',
+      projectId: 'p-managed',
+    });
+    expect(parseAntigravityAccounts(accountsJson, 'antigravity-claude-opus-5-5')).toEqual({
+      refreshToken: 'rt-claude',
+      projectId: 'p-claude',
+    });
+    expect(
+      parseAntigravityAccounts(
+        JSON.stringify({ accounts: [{ refreshToken: 'rt-off', enabled: false }] }),
+      ),
+    ).toBeUndefined();
+    expect(parseAntigravityAccounts('bad')).toBeUndefined();
+
+    expect(parseAntigravityRefreshParts('rt|proj|managed')).toEqual({
+      refreshToken: 'rt',
+      projectId: 'managed',
+    });
+    expect(parseAntigravityRefreshParts('rt|proj')).toEqual({
+      refreshToken: 'rt',
+      projectId: 'proj',
+    });
+
+    expect(parseLoadCodeAssistProject({ cloudaicompanionProject: 'proj-a' })).toBe('proj-a');
+    expect(parseLoadCodeAssistProject({ cloudaicompanionProject: { id: 'proj-b' } })).toBe(
+      'proj-b',
+    );
+    expect(parseLoadCodeAssistProject({})).toBeUndefined();
+
+    const loadCalls: string[] = [];
+    expect(
+      await fetchAntigravityProjectId('tok', async (url) => {
+        loadCalls.push(url);
+        return new Response(JSON.stringify({ cloudaicompanionProject: 'proj-c' }));
+      }),
+    ).toBe('proj-c');
+    expect(loadCalls).toEqual([ANTIGRAVITY_LOAD_CODE_ASSIST_URL]);
+
+    const oauthCalls: Array<{ url: string; body: string }> = [];
+    const refreshed = await refreshGoogleAccessToken(
+      'rt-1',
+      { clientId: 'cid', clientSecret: 'csec' },
+      async (url, init) => {
+        oauthCalls.push({ url, body: init?.body as string });
+        return new Response(JSON.stringify({ access_token: 'at-1', expires_in: 3600 }));
+      },
+    );
+    expect(refreshed.accessToken).toBe('at-1');
+    expect(refreshed.expiresAt).toBeGreaterThan(Date.now());
+    expect(oauthCalls[0]?.url).toBe(GOOGLE_OAUTH_TOKEN_URL);
+    expect(oauthCalls[0]?.body).toContain('refresh_token=rt-1');
   });
 });

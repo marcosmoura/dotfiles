@@ -2,6 +2,7 @@ import type { Plugin } from '@opencode/plugin/tui';
 import { createEffect, Index, Show } from 'solid-js';
 
 import {
+  antigravityPool,
   formatMeter,
   formatSpend,
   isAntigravityModel,
@@ -13,7 +14,12 @@ import {
   type Quota,
 } from './quota.js';
 import { ModelProfilesRpc } from './rpc.js';
-import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from './server.js';
+import {
+  anthropicMonthSpend,
+  antigravityPoolQuota,
+  cachedClaudeAgentQuota,
+  claudeUsageCacheDeps,
+} from './server.js';
 
 interface Entry {
   quota: Quota;
@@ -34,6 +40,7 @@ export function registerQuotaSidebar(
   context: Plugin.Context,
   profile: () => { name: string; color?: string },
   monthSpend: () => Promise<number | undefined> = anthropicMonthSpend,
+  antigravityFallback: (modelID: string) => Promise<Quota> = antigravityPoolQuota,
 ): () => void {
   // In-memory cache: survives hot reloads, shared by every render.
   const [cache, updateCache] = context.storage.memory('quota', {
@@ -53,10 +60,11 @@ export function registerQuotaSidebar(
   const currentProvider = (): string | undefined => context.ui.model.current()?.providerID;
   const currentModel = (): string | undefined => context.ui.model.current()?.modelID;
 
-  // Every Antigravity model shares one quota source, separate from native Google.
+  // Antigravity models share a cache entry per quota pool (`gemini` vs `3p`),
+  // separate from native Google.
   const cacheKey = (providerID: string, modelID?: string): string =>
     providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)
-      ? 'google/antigravity'
+      ? `google/antigravity/${antigravityPool(modelID)}`
       : providerID;
 
   const load = async (providerID: string, modelID?: string): Promise<Quota> => {
@@ -73,6 +81,15 @@ export function registerQuotaSidebar(
     }
     if (providerID === 'anthropic') {
       return withSpend(await serverQuota(providerID));
+    }
+    if (providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)) {
+      const quota = await serverQuota(providerID, modelID);
+      if (quota.status !== 'unsupported' || quota.hint === 'restart service') {
+        return quota;
+      }
+      // An older server half returns `unsupported` when `google` has no native
+      // OpenCode connection; read opencode-antigravity-auth's pool from the TUI.
+      return antigravityFallback(modelID);
     }
     return serverQuota(providerID, modelID);
   };

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -10,10 +10,15 @@ import {
   expireMeters,
   fetchAnthropicMonthSpend,
   fetchAnthropicUsage,
-  fetchAntigravityUsage,
+  fetchAntigravityProjectId,
+  fetchAntigravityQuota,
   fetchGoUsage,
   isAntigravityModel,
   parseAnthropicRateLimits,
+  parseAntigravityAccounts,
+  parseAntigravityRefreshParts,
+  refreshGoogleAccessToken,
+  type AntigravityAccount,
   type Fetch,
   type Meter,
   type Quota,
@@ -21,7 +26,7 @@ import {
 import { ModelProfilesRpc } from './rpc.js';
 
 type Credential =
-  | { type: 'oauth'; access: string; expires?: number }
+  | { type: 'oauth'; access: string; expires?: number; refresh?: string }
   | { type: 'key'; key: string }
   | { type: 'external' };
 
@@ -32,6 +37,10 @@ export interface QuotaDeps {
   credentialOf(integrationID: string): Promise<Credential | undefined>;
   /** Claude Code's stored credentials JSON (used by the claude-agent provider). */
   claudeCodeCredentials(): Promise<string | undefined>;
+  /** Active account in opencode-antigravity-auth's pool for `modelID`, if any. */
+  antigravityAccount?(modelID: string): Promise<AntigravityAccount | undefined>;
+  /** OAuth client used to refresh Antigravity pool tokens. */
+  antigravityOAuthClient?(): Promise<{ clientId: string; clientSecret: string } | undefined>;
   /** The rate limits of the provider's latest response, if any was seen. */
   rateLimits(providerID: string): Meter[] | undefined;
   fetch: Fetch;
@@ -176,6 +185,192 @@ export async function anthropicMonthSpend(): Promise<number | undefined> {
   return dollars;
 }
 
+interface CachedAntigravityAuth {
+  accessToken: string;
+  expiresAt: number;
+  projectId?: string;
+}
+
+const antigravityTokenCache = new WeakMap<Fetch, Map<string, CachedAntigravityAuth>>();
+const antigravityProjectCache = new WeakMap<Fetch, Map<string, string | undefined>>();
+
+const tokenCacheFor = (fetcher: Fetch) => {
+  let cache = antigravityTokenCache.get(fetcher);
+  if (!cache) {
+    cache = new Map();
+    antigravityTokenCache.set(fetcher, cache);
+  }
+  return cache;
+};
+
+const projectCacheFor = (fetcher: Fetch) => {
+  let cache = antigravityProjectCache.get(fetcher);
+  if (!cache) {
+    cache = new Map();
+    antigravityProjectCache.set(fetcher, cache);
+  }
+  return cache;
+};
+
+const resolveProjectId = async (
+  accessToken: string,
+  knownProjectId: string | undefined,
+  fetcher: Fetch,
+): Promise<string | undefined> => {
+  if (knownProjectId) {
+    return knownProjectId;
+  }
+  const cache = projectCacheFor(fetcher);
+  if (cache.has(accessToken)) {
+    return cache.get(accessToken);
+  }
+  const projectId = await fetchAntigravityProjectId(accessToken, fetcher);
+  cache.set(accessToken, projectId);
+  return projectId;
+};
+
+const resolvePoolAccountAuth = async (
+  account: AntigravityAccount,
+  deps: Pick<QuotaDeps, 'antigravityOAuthClient' | 'fetch'>,
+): Promise<{ accessToken: string; projectId?: string } | undefined> => {
+  const cache = tokenCacheFor(deps.fetch);
+  const now = Date.now();
+  const cached = cache.get(account.refreshToken);
+  if (cached && cached.expiresAt > now + 60_000) {
+    const projectId = await resolveProjectId(
+      cached.accessToken,
+      account.projectId ?? cached.projectId,
+      deps.fetch,
+    );
+    if (projectId && !cached.projectId) {
+      cached.projectId = projectId;
+    }
+    return { accessToken: cached.accessToken, ...(projectId ? { projectId } : {}) };
+  }
+  const client = await deps.antigravityOAuthClient?.();
+  if (!client) {
+    return undefined;
+  }
+  const refreshed = await refreshGoogleAccessToken(account.refreshToken, client, deps.fetch);
+  const projectId = await resolveProjectId(
+    refreshed.accessToken,
+    account.projectId ?? cached?.projectId,
+    deps.fetch,
+  );
+  cache.set(account.refreshToken, {
+    accessToken: refreshed.accessToken,
+    expiresAt: refreshed.expiresAt,
+    ...(projectId ? { projectId } : {}),
+  });
+  return { accessToken: refreshed.accessToken, ...(projectId ? { projectId } : {}) };
+};
+
+export const antigravityAccountsPath = (
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string => {
+  const configDir =
+    env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode');
+  return join(configDir, 'antigravity-accounts.json');
+};
+
+export const readAntigravityAccount = async (
+  modelID: string,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): Promise<AntigravityAccount | undefined> => {
+  try {
+    const raw = await readFile(antigravityAccountsPath(env, home), 'utf8');
+    return parseAntigravityAccounts(raw, modelID);
+  } catch {
+    return undefined;
+  }
+};
+
+let cachedOAuthClient: { clientId: string; clientSecret: string } | undefined;
+
+export const readAntigravityOAuthClient = async (
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): Promise<{ clientId: string; clientSecret: string } | undefined> => {
+  if (env.ANTIGRAVITY_OAUTH_CLIENT_ID && env.ANTIGRAVITY_OAUTH_CLIENT_SECRET) {
+    return {
+      clientId: env.ANTIGRAVITY_OAUTH_CLIENT_ID,
+      clientSecret: env.ANTIGRAVITY_OAUTH_CLIENT_SECRET,
+    };
+  }
+  if (cachedOAuthClient) {
+    return cachedOAuthClient;
+  }
+  const npmCache = join(env.XDG_CACHE_HOME || join(home, '.cache'), 'opencode', 'npm');
+  try {
+    const pkgDirs = (await readdir(npmCache))
+      .filter((name) => name.startsWith('opencode-antigravity-auth@'))
+      .sort()
+      .reverse();
+    for (const pkgDir of pkgDirs) {
+      const installs = (await readdir(join(npmCache, pkgDir))).sort().reverse();
+      for (const install of installs) {
+        const constantsPath = join(
+          npmCache,
+          pkgDir,
+          install,
+          'node_modules',
+          'opencode-antigravity-auth',
+          'dist',
+          'src',
+          'constants.js',
+        );
+        try {
+          const text = await readFile(constantsPath, 'utf8');
+          const clientId = /ANTIGRAVITY_CLIENT_ID\s*=\s*["']([^"']+)["']/.exec(text)?.[1];
+          const clientSecret = /ANTIGRAVITY_CLIENT_SECRET\s*=\s*["']([^"']+)["']/.exec(text)?.[1];
+          if (clientId && clientSecret) {
+            cachedOAuthClient = { clientId, clientSecret };
+            return cachedOAuthClient;
+          }
+        } catch {
+          // Try next cached installation.
+        }
+      }
+    }
+  } catch {
+    // OpenCode npm cache absent or unreadable.
+  }
+  return undefined;
+};
+
+const poolFetch: Fetch = (url, init) => fetch(url, init);
+
+/**
+ * Fallback Antigravity quota reader for the TUI using opencode-antigravity-auth's
+ * account pool directly when the background service hasn't restarted yet.
+ */
+export async function antigravityPoolQuota(modelID: string): Promise<Quota> {
+  try {
+    const account = await readAntigravityAccount(modelID);
+    if (!account) {
+      return { status: 'unsupported', hint: 'Antigravity OAuth' };
+    }
+    const auth = await resolvePoolAccountAuth(account, {
+      antigravityOAuthClient: () => readAntigravityOAuthClient(),
+      fetch: poolFetch,
+    });
+    if (!auth) {
+      return { status: 'unsupported', hint: 'Antigravity OAuth' };
+    }
+    return {
+      status: 'ok',
+      meters: await fetchAntigravityQuota(auth.accessToken, poolFetch, {
+        modelID,
+        projectId: auth.projectId,
+      }),
+    };
+  } catch (error) {
+    return errorQuota(error);
+  }
+}
+
 /**
  * Resolve the quota of one provider from the credential it authenticates with.
  * `modelID` matters only where one provider serves several quota sources
@@ -191,12 +386,45 @@ export async function lookupQuota(
       return await claudeAgentQuota(deps);
     }
 
+    const antigravity =
+      providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID);
     const integrationID = await deps.integrationOf(providerID);
-    if (!integrationID) {
-      return { status: 'unsupported' };
+    const credential = integrationID ? await deps.credentialOf(integrationID) : undefined;
+
+    if (antigravity) {
+      if (credential?.type === 'oauth') {
+        if (credential.expires !== undefined && credential.expires < Date.now()) {
+          return { status: 'error', message: `${integrationID} sign-in expired` };
+        }
+        const parts = credential.refresh
+          ? parseAntigravityRefreshParts(credential.refresh)
+          : undefined;
+        const projectId = await resolveProjectId(credential.access, parts?.projectId, deps.fetch);
+        return {
+          status: 'ok',
+          meters: await fetchAntigravityQuota(credential.access, deps.fetch, {
+            modelID,
+            projectId,
+          }),
+        };
+      }
+      const account = await deps.antigravityAccount?.(modelID);
+      if (account) {
+        const auth = await resolvePoolAccountAuth(account, deps);
+        if (auth) {
+          return {
+            status: 'ok',
+            meters: await fetchAntigravityQuota(auth.accessToken, deps.fetch, {
+              modelID,
+              projectId: auth.projectId,
+            }),
+          };
+        }
+      }
+      return { status: 'unsupported', hint: 'Antigravity OAuth' };
     }
-    const credential = await deps.credentialOf(integrationID);
-    if (!credential) {
+
+    if (!integrationID || !credential) {
       return { status: 'unsupported' };
     }
     // An API key has no quota; Anthropic still reports per-minute rate limits
@@ -214,11 +442,6 @@ export async function lookupQuota(
       }
       return { status: 'ok', meters: await fetchGoUsage(token, deps.fetch) };
     }
-    const antigravity =
-      providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID);
-    if (antigravity && credential.type !== 'oauth') {
-      return { status: 'unsupported', hint: 'Antigravity OAuth' };
-    }
     if (credential.type !== 'oauth') {
       if (integrationID !== 'anthropic') {
         return { status: 'unsupported', hint: 'API key' };
@@ -235,9 +458,6 @@ export async function lookupQuota(
 
     if (integrationID === 'anthropic') {
       return { status: 'ok', meters: await fetchAnthropicUsage(credential.access, deps.fetch) };
-    }
-    if (antigravity) {
-      return { status: 'ok', meters: await fetchAntigravityUsage(credential.access, deps.fetch) };
     }
     return { status: 'unsupported' };
   } catch (error) {
@@ -287,6 +507,8 @@ export const serverPlugin: Plugin.Plugin = {
         return (await context.integration.connection.resolve(connection)) as Credential | undefined;
       },
       claudeCodeCredentials: readClaudeCodeKeychain,
+      antigravityAccount: (modelID) => readAntigravityAccount(modelID),
+      antigravityOAuthClient: () => readAntigravityOAuthClient(),
       rateLimits: (providerID) => rateLimits.get(providerID),
       fetch: (url, init) => fetch(url, init),
     };
