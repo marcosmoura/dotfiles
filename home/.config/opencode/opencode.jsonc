@@ -1,13 +1,13 @@
 {
-  "model": "claude-agent/sonnet",
+  "model": "google/antigravity-gemini-4-neon",
 
   "agents": {
-    "title": { "model": "claude-agent/haiku#low" },
-    "build": { "model": "claude-agent/sonnet#medium" },
-    "compaction": { "model": "claude-agent/opus#high" },
-    "plan": { "model": "claude-agent/opus#medium" },
-    "explore": { "model": "claude-agent/haiku#low" },
-    "general": { "model": "claude-agent/sonnet#medium" },
+    "title": { "model": "google/antigravity-gemini-4-hydrogen#low" },
+    "build": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
+    "compaction": { "model": "google/antigravity-gemini-4-neon#high" },
+    "plan": { "model": "google/antigravity-gemini-4-neon#high" },
+    "explore": { "model": "google/antigravity-gemini-4-hydrogen#low" },
+    "general": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
   },
 
   // Hidden and renamed models.

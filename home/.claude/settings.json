@@ -71,7 +71,9 @@
       "Read(~/.claude.json)",
       "Read(~/.config/opencode/service.json)"
     ],
-    "ask": ["Bash(sudo *)"],
+    "ask": [
+      "Bash(sudo *)"
+    ],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -166,7 +168,9 @@
     ]
   },
   "worktree": {
-    "symlinkDirectories": ["node_modules"],
+    "symlinkDirectories": [
+      "node_modules"
+    ],
     "baseRef": "head"
   },
   "enabledPlugins": {
@@ -183,7 +187,8 @@
     "dream@dotfiles": true,
     "code-review-anthropics@anthropic-plugin-directory": true,
     "context7@anthropic-plugin-directory": true,
-    "code-simplifier@anthropic-plugin-directory": true
+    "code-simplifier@anthropic-plugin-directory": true,
+    "agent-workflow@agent-workflow": true
   },
   "extraKnownMarketplaces": {
     "humanizer": {
@@ -201,7 +206,8 @@
     "agent-workflow": {
       "source": {
         "source": "github",
-        "repo": "marcosmoura/agent-workflow"
+        "repo": "marcosmoura/agent-workflow",
+        "ref": "release"
       }
     }
   },
@@ -223,7 +229,9 @@
         "mise.jdx.dev",
         "mise-versions.jdx.dev"
       ],
-      "deniedDomains": ["telemetry.vercel.com"]
+      "deniedDomains": [
+        "telemetry.vercel.com"
+      ]
     },
     "filesystem": {
       "allowWrite": [
@@ -238,7 +246,11 @@
         "~/.npm/_cacache"
       ]
     },
-    "excludedCommands": ["xcodebuild *", "xcrun simctl *", "xcrun xcodebuild *"]
+    "excludedCommands": [
+      "xcodebuild *",
+      "xcrun simctl *",
+      "xcrun xcodebuild *"
+    ]
   },
   "effortLevel": "medium",
   "modelSettings": {
@@ -267,6 +279,9 @@
       "$defaults",
       "System Paths Outside the Sandbox: A command run with dangerouslyDisableSandbox that deletes, moves, truncates, chmods or chowns anything under /System, /Library, /Applications, /usr, /bin, /sbin, /etc, /private, /opt/homebrew or ~/Library (except ~/Library/Developer/CoreSimulator/Devices and ~/Library/Developer/Xcode/DerivedData), or that runs rm -r on a path that starts with an unset or possibly empty variable (for example `rm -rf \"$G/Library/x\"` where $G comes from a command that may fail), since an empty value leaves a system path. A variable assigned a literal path or mktemp output earlier in the same command, $TMPDIR, $HOME, and ${VAR:?} are fine."
     ],
-    "environment": ["$defaults", "GitHub repos under marcosmoura/* are owned by the user"]
+    "environment": [
+      "$defaults",
+      "GitHub repos under marcosmoura/* are owned by the user"
+    ]
   }
 }
