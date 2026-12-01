@@ -25,13 +25,6 @@ cached luarocks luarocks path --no-bin && source $REPLY
 
 # mise: runtime versions per directory. Its activation code contains the
 # current PATH, so it cannot be cached. VS Code's terminal gets the shims only.
-#
-# mise keeps its tools ahead of every directory that was on PATH when it was
-# activated, and behind the ones added later. pnpm's and bun's own directories
-# have to win over mise's pnpm and its bun shim, so they come off PATH for the
-# activation and go back on in front.
-typeset -gU path
-path=(${path:#($PNPM_HOME|$BUN_INSTALL)/bin})
 if (($+commands[mise])); then
   if [[ $TERM_PROGRAM == vscode ]]; then
     eval "$(mise activate zsh --shims)"
@@ -39,7 +32,6 @@ if (($+commands[mise])); then
     eval "$(mise activate zsh)"
   fi
 fi
-path=($PNPM_HOME/bin(N-/) $BUN_INSTALL/bin(N-/) $path)
 
 # macOS provides an ssh-agent through launchd. This is for sessions without one.
 if [[ -z ${SSH_AUTH_SOCK:-} ]] && (($+commands[ssh - agent])) && ! pgrep -u $USER ssh-agent >/dev/null 2>&1; then

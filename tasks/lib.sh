@@ -42,11 +42,11 @@ managed() {
 # mise resolved when the run started; the shims resolve on every call.
 use_runtimes() {
   need mise
+  export PNPM_HOME="$HOME/Library/pnpm"
+  PATH="$PNPM_HOME/bin:$HOME/.bun/bin:${HOMEBREW_PREFIX:-/opt/homebrew}/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
   local shims
   shims="$(mise activate bash --shims)"
   eval "$shims"
-  export PNPM_HOME="$HOME/Library/pnpm"
-  PATH="$PNPM_HOME/bin:$HOME/.bun/bin:${HOMEBREW_PREFIX:-/opt/homebrew}/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 }
 
 # shell_files <bash|zsh>: the shell files of that dialect, one per line, from

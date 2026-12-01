@@ -67,15 +67,15 @@ export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always {} 2>/dev/null | hea
 # PATH. The first entry wins, entries appear once, and a directory that does
 # not exist is left out.
 #
-# The mise shims make its tools work in shells that never show a prompt, such
-# as `zsh -c` and scripts. In an interactive shell `mise activate` then puts
-# the real tool directories ahead of everything here (see
+# The mise shims come first so its tools work in shells that never show a
+# prompt, such as `zsh -c` and scripts. In an interactive shell `mise activate`
+# then puts the real tool directories ahead of everything here (see
 # ~/.config/zsh/deferred/tools.zsh).
 typeset -U path PATH
 path=(
+  $XDG_DATA_HOME/mise/shims(N-/)
   $PNPM_HOME/bin(N-/)
   $BUN_INSTALL/bin(N-/)
-  $XDG_DATA_HOME/mise/shims(N-/)
   $HOME/.luarocks/bin(N-/)
   /opt/homebrew/opt/rustup/bin(N-/)
   $HOME/.local/share/venv/bin(N-/)
