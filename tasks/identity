@@ -8,9 +8,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 step "Setting up secrets and git identity"
 
 # home/.config/zsh/rc/secrets.zsh exports each file in here as an API key.
-if [[ ! -d "$HOME/.secrets" ]]; then
+if [[ -e "$HOME/.secrets" && ! -d "$HOME/.secrets" ]]; then
+  die "$HOME/.secrets exists and is not a directory"
+elif [[ ! -d "$HOME/.secrets" ]]; then
   mkdir -m 700 "$HOME/.secrets"
   info "created ~/.secrets; add one file per key, holding only the value"
+elif [[ "$(stat -f %Lp "$HOME/.secrets" 2>/dev/null || true)" != "700" ]]; then
+  chmod 700 "$HOME/.secrets"
+  info "set ~/.secrets permissions to 700"
 fi
 
 # home/.config/git/config includes this file. It is gitignored, and it lands
