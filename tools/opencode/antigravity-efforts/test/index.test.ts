@@ -7,6 +7,7 @@ type Model = {
   providerID: string;
   name: string;
   enabled: boolean;
+  status: 'alpha' | 'beta' | 'deprecated' | 'active';
   variants: unknown[];
 };
 type Ref = { providerID: string; id: string; variant?: string };
@@ -45,11 +46,17 @@ async function run(models: Model[]) {
   return { state, route };
 }
 
-const model = (id: string, name = id, enabled = true): Model => ({
+const model = (
+  id: string,
+  name = id,
+  enabled = true,
+  status: Model['status'] = 'active',
+): Model => ({
   id,
   providerID: 'google',
   name,
   enabled,
+  status,
   variants: [],
 });
 
@@ -105,7 +112,8 @@ describe('plugin', () => {
     expect(folded.enabled).toBe(true);
     expect(folded.variants.map((v) => (v as { id: string }).id)).toEqual(['low', 'medium', 'high']);
     for (const tier of ['low', 'medium', 'high']) {
-      expect(state.get(`${neon}-${tier}`)!.enabled).toBe(false);
+      expect(state.get(`${neon}-${tier}`)!.enabled).toBe(true);
+      expect(state.get(`${neon}-${tier}`)!.status).toBe('deprecated');
     }
   });
 
@@ -131,6 +139,17 @@ describe('plugin', () => {
     ]);
     expect(state.has(neon)).toBe(false);
     expect(state.get(`${neon}-low`)!.enabled).toBe(true);
+    expect(state.get(`${neon}-low`)!.status).toBe('active');
+    expect(route(neon, 'high').id).toBe(neon);
+  });
+
+  test('ignores tiers that are already deprecated', async () => {
+    const { state, route } = await run([
+      model(`${neon}-low`),
+      model(`${neon}-high`, undefined, true, 'deprecated'),
+    ]);
+    expect(state.has(neon)).toBe(false);
+    expect(state.get(`${neon}-low`)!.status).toBe('active');
     expect(route(neon, 'high').id).toBe(neon);
   });
 
@@ -142,6 +161,7 @@ describe('plugin', () => {
     ]);
     expect(state.get(neon)!.name).toBe('Real');
     expect(state.get(`${neon}-low`)!.enabled).toBe(true);
+    expect(state.get(`${neon}-low`)!.status).toBe('active');
     expect(route(neon, 'high').id).toBe(neon);
   });
 

@@ -69,7 +69,9 @@ export default {
     await ctx.model.transform((editor) => {
       const models = editor.list(PROVIDER);
       const enabled = new Set(
-        models.filter((model) => model.enabled).map((model) => String(model.id)),
+        models
+          .filter((model) => model.enabled && model.status !== 'deprecated')
+          .map((model) => String(model.id)),
       );
       const folded: Families = new Map();
       for (const [base, tiers] of findFamilies(enabled)) {
@@ -93,7 +95,10 @@ export default {
         });
         for (const tier of tiers) {
           editor.update(PROVIDER, `${base}-${tier}`, (model) => {
-            model.enabled = false;
+            // Keep tier models enabled so Model.available() (/api/model) still
+            // reports their limit.context after experimental.model.resolve
+            // switches the request to the tier ID; deprecated hides them from /models.
+            model.status = 'deprecated';
           });
         }
       }
