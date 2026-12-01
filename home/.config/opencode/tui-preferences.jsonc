@@ -5,12 +5,12 @@
 {
   "aft": {
     "collapsed": true,
-    "footer": false
+    "footer": false,
   },
   "magic-context": {
     "header": {
-      "label": "Context"
+      "label": "Context",
     },
-    "collapsed": true
-  }
+    "collapsed": true,
+  },
 }

@@ -13,11 +13,7 @@
     "**/bun.lock",
     "**/pnpm-lock.yaml",
     "**/pnpm-workspace.yaml",
-    "home/.claude/settings.json",
-    "home/.config/homebrew/trust.json",
-    "home/.config/linearmouse/linearmouse.json",
-    "home/.config/nvim/lazy-lock.json",
-    "home/.config/opencode/tui-preferences.jsonc"
+    "home/.config/nvim/lazy-lock.json"
   ],
   "printWidth": 100,
   "semi": true,
