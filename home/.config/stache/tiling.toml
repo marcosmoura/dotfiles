@@ -18,7 +18,7 @@ ignore = [
   { app_id = "com.apple.Preview" },
   { app_id = "com.apple.systempreferences" },
   { app_id = "com.apple.weather.menu" },
-  { app_id = "com.tinycast.app" },
+  { app_id = "com.abueammar.tinycast" },
   { app_id = "com.wulkano.kap" },
 ]
 
