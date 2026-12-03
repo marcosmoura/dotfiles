@@ -2,10 +2,8 @@ import type { Plugin } from '@opencode/plugin/tui';
 import { createEffect, Index, Show } from 'solid-js';
 
 import {
-  antigravityPool,
   formatMeter,
   formatSpend,
-  isAntigravityModel,
   nextReset,
   openCodeQuota,
   severity,
@@ -14,12 +12,7 @@ import {
   type Quota,
 } from './quota.js';
 import { ModelProfilesRpc } from './rpc.js';
-import {
-  anthropicMonthSpend,
-  antigravityPoolQuota,
-  cachedClaudeAgentQuota,
-  claudeUsageCacheDeps,
-} from './server.js';
+import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from './server.js';
 
 interface Entry {
   quota: Quota;
@@ -40,7 +33,6 @@ export function registerQuotaSidebar(
   context: Plugin.Context,
   profile: () => { name: string; color?: string },
   monthSpend: () => Promise<number | undefined> = anthropicMonthSpend,
-  antigravityFallback: (modelID: string) => Promise<Quota> = antigravityPoolQuota,
 ): () => void {
   // In-memory cache: survives hot reloads, shared by every render.
   const [cache, updateCache] = context.storage.memory('quota', {
@@ -58,16 +50,8 @@ export function registerQuotaSidebar(
 
   const location = () => context.location ?? context.data.location.default();
   const currentProvider = (): string | undefined => context.ui.model.current()?.providerID;
-  const currentModel = (): string | undefined => context.ui.model.current()?.modelID;
 
-  // Antigravity models share a cache entry per quota pool (`gemini` vs `3p`),
-  // separate from native Google.
-  const cacheKey = (providerID: string, modelID?: string): string =>
-    providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)
-      ? `google/antigravity/${antigravityPool(modelID)}`
-      : providerID;
-
-  const load = async (providerID: string, modelID?: string): Promise<Quota> => {
+  const load = async (providerID: string): Promise<Quota> => {
     if (providerID === 'claude-agent') {
       return cachedClaudeAgentQuota(claudeUsageCacheDeps);
     }
@@ -82,16 +66,7 @@ export function registerQuotaSidebar(
     if (providerID === 'anthropic') {
       return withSpend(await serverQuota(providerID));
     }
-    if (providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)) {
-      const quota = await serverQuota(providerID, modelID);
-      if (quota.status !== 'unsupported' || quota.hint === 'restart service') {
-        return quota;
-      }
-      // An older server half returns `unsupported` when `google` has no native
-      // OpenCode connection; read opencode-antigravity-auth's pool from the TUI.
-      return antigravityFallback(modelID);
-    }
-    return serverQuota(providerID, modelID);
+    return serverQuota(providerID);
   };
 
   // An API key has no balance endpoint; with an Admin API key the sidebar adds
@@ -111,15 +86,9 @@ export function registerQuotaSidebar(
     return { status: 'ok', meters: quota.status === 'ok' ? quota.meters : [], monthSpend: dollars };
   };
 
-  const serverQuota = async (providerID: string, modelID?: string): Promise<Quota> => {
-    // Only Antigravity needs the model; every other lookup keeps the original
-    // input, so a server half that predates modelID still answers them.
-    const input =
-      providerID === 'google' && modelID !== undefined && isAntigravityModel(modelID)
-        ? { providerID, modelID }
-        : { providerID };
+  const serverQuota = async (providerID: string): Promise<Quota> => {
     try {
-      return (await context.client.rpc(ModelProfilesRpc).quota(input)) as Quota;
+      return (await context.client.rpc(ModelProfilesRpc).quota({ providerID })) as Quota;
     } catch (error) {
       // The background service loads a plugin's server half once per process
       // and does not pick up changes until `opencode service restart`.
@@ -130,8 +99,8 @@ export function registerQuotaSidebar(
     }
   };
 
-  const refresh = async (providerID: string, modelID?: string, force = false): Promise<void> => {
-    const key = cacheKey(providerID, modelID);
+  const refresh = async (providerID: string, force = false): Promise<void> => {
+    const key = providerID;
     const entry = cache.entries[key];
     const age = entry ? Date.now() - entry.fetchedAt : Number.POSITIVE_INFINITY;
     if (inflight.has(key) || age < (force ? MIN_GAP : TTL)) {
@@ -140,7 +109,7 @@ export function registerQuotaSidebar(
     inflight.add(key);
     let quota: Quota;
     try {
-      quota = await load(providerID, modelID);
+      quota = await load(providerID);
     } catch (error) {
       quota = { status: 'error', message: error instanceof Error ? error.message : String(error) };
     } finally {
@@ -154,7 +123,7 @@ export function registerQuotaSidebar(
   const refreshCurrent = (force = false) => {
     const providerID = currentProvider();
     if (providerID) {
-      void refresh(providerID, currentModel(), force);
+      void refresh(providerID, force);
     }
   };
 
@@ -174,9 +143,8 @@ export function registerQuotaSidebar(
     render: () => {
       createEffect(() => {
         const providerID = currentProvider();
-        const modelID = currentModel();
         if (providerID) {
-          void refresh(providerID, modelID);
+          void refresh(providerID);
         }
       });
 
@@ -188,7 +156,7 @@ export function registerQuotaSidebar(
       };
       const quota = () => {
         const providerID = currentProvider();
-        return providerID ? cache.entries[cacheKey(providerID, currentModel())]?.quota : undefined;
+        return providerID ? cache.entries[providerID]?.quota : undefined;
       };
       const meters = (): Meter[] => {
         const value = quota();
