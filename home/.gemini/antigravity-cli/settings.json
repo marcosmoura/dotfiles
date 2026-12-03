@@ -5,7 +5,9 @@
   "trustedWorkspaces": [
     "/Users/marcosmoura/Projects/deck",
     "/Users/marcosmoura/Projects/agent-workflow",
-    "/Users/marcosmoura/Projects/budget"
+    "/Users/marcosmoura/Projects/budget",
+    "/Users/marcosmoura/Projects/stache",
+    "/Users/marcosmoura/Projects/life-planner"
   ],
   "verbosity": "high"
 }

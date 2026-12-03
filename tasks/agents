@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-#MISE description="Register the MCP servers Claude Code keeps outside its tracked config"
+#MISE description="Register the MCP servers Claude Code and Antigravity keep outside their tracked config"
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # OpenCode reads its MCP servers from a tracked file. Claude Code
 # stores user-scope servers in ~/.claude.json, which is not tracked, so they
-# are registered here. Keep this list in step with home/.config/opencode/opencode.jsonc.
+# are registered here. Antigravity keeps its in an untracked mcp_config.json,
+# for the same reason. Keep this list in step with home/.config/opencode/opencode.jsonc.
 need claude
 
 step "Registering Claude Code MCP servers"
@@ -31,3 +32,34 @@ fi
 
 add grep '{"type":"http","url":"https://mcp.grep.app"}'
 add deepwiki '{"type":"http","url":"https://mcp.deepwiki.com/mcp"}'
+
+if ! command -v agy >/dev/null 2>&1; then
+  warn "agy not found; skipping Antigravity MCP servers"
+  exit 0
+fi
+
+step "Registering Antigravity MCP servers"
+
+# add_agy <name> <url> [header]
+add_agy() {
+  local servers
+  servers="$(agy mcp list 2>&1)" || die "agy mcp list failed"
+  if [[ "$servers" == *"$1"* ]]; then
+    ok "$1 is already registered with Antigravity"
+    return
+  fi
+  if [[ -n "${3:-}" ]]; then
+    agy mcp add --header "$3" "$1" "$2" >/dev/null
+  else
+    agy mcp add "$1" "$2" >/dev/null
+  fi
+  info "registered $1 with Antigravity"
+}
+
+if [[ -r "$key_file" ]]; then
+  add_agy context7 https://mcp.context7.com/mcp "CONTEXT7_API_KEY: $(<"$key_file")"
+else
+  add_agy context7 https://mcp.context7.com/mcp
+fi
+add_agy grep https://mcp.grep.app
+add_agy deepwiki https://mcp.deepwiki.com/mcp

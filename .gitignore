@@ -80,8 +80,9 @@ home/.claude/*
 !home/.claude/themes/
 
 # Antigravity (allow specific config files). MCP servers stay out: their
-# headers can hold keys.
+# headers can hold keys. AGENTS.md links to the shared agent instructions.
 home/.gemini/*
+!home/.gemini/AGENTS.md
 !home/.gemini/config/
 home/.gemini/config/*
 !home/.gemini/config/config.json
