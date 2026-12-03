@@ -39,8 +39,8 @@
     "default_model": {
       "effort": "high",
       "enable_thinking": true,
-      "model": "go/deepseek-v4.1-flash",
-      "provider": "opencode"
+      "model": "gemini-4-hydrogen",
+      "provider": "copilot_chat"
     },
     "favorite_models": [
       {
