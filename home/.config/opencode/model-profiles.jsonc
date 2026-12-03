@@ -14,20 +14,6 @@
       },
     },
 
-    "gemini": {
-      "description": "Gemini Models",
-      "color": "#d97757",
-      "model": "google/antigravity-gemini-4-neon#high",
-      "agents": {
-        "title": { "model": "google/antigravity-gemini-4-hydrogen#low" },
-        "plan": { "model": "google/antigravity-gemini-4-neon#high" },
-        "build": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
-        "explore": { "model": "google/antigravity-gemini-4-hydrogen#low" },
-        "compaction": { "model": "google/antigravity-gemini-4-neon#high" },
-        "general": { "model": "google/antigravity-gemini-4-hydrogen#medium" },
-      },
-    },
-
     "anthropic": {
       "description": "Anthropic Models",
       "color": "#d97757",
