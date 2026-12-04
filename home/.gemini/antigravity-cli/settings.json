@@ -1,13 +1,39 @@
 {
   "artifactReviewPolicy": "agent-decides",
-  "model": "Gemini 4 Neon (High)",
+  "editorMode": "vim",
+  "model": "Claude Sonnet 5.5 (Medium)",
   "notifications": true,
+  "permissions": {
+    "deny": [
+      "read_file(/Users/marcosmoura/.ssh)",
+      "read_file(/Users/marcosmoura/.aws)",
+      "read_file(/Users/marcosmoura/.gnupg)",
+      "read_file(/Users/marcosmoura/.secrets)",
+      "read_file(/Users/marcosmoura/.claude.json)",
+      "read_file(/Users/marcosmoura/.config/opencode/service.json)",
+      "command(regex:.*git( .*)? config .*user\\.(name|email).*)",
+      "command(regex:.*git .*-c user\\..*)",
+      "command(regex:.*git commit .*--author.*)",
+      "command(regex:.*GIT_(AUTHOR|COMMITTER)_.*)"
+    ]
+  },
+  "seasonalThemesOptIn": "winter-2026",
+  "showFeedbackSurvey": false,
+  "showTips": false,
+  "statusLine": {
+    "type": "command",
+    "command": "bash $HOME/.gemini/antigravity-cli/statusline.sh",
+    "enabled": true
+  },
   "trustedWorkspaces": [
     "/Users/marcosmoura/Projects/deck",
     "/Users/marcosmoura/Projects/agent-workflow",
     "/Users/marcosmoura/Projects/budget",
     "/Users/marcosmoura/Projects/stache",
-    "/Users/marcosmoura/Projects/life-planner"
+    "/Users/marcosmoura/Projects/life-planner",
+    "/Users/marcosmoura/Projects/self-hosting",
+    "/Users/marcosmoura/Projects/deck/.worktrees/antigravity",
+    "/Users/marcosmoura/Projects/dotfiles"
   ],
-  "verbosity": "high"
+  "useG1Credits": true
 }

@@ -90,6 +90,7 @@ home/.gemini/config/mcp_config.json
 !home/.gemini/antigravity-cli/
 home/.gemini/antigravity-cli/*
 !home/.gemini/antigravity-cli/settings.json
+!home/.gemini/antigravity-cli/statusline.sh
 
 # OpenCode specific files
 home/.config/opencode/plugins/deck/
