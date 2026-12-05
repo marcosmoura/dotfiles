@@ -8,10 +8,12 @@ need shellcheck shfmt zsh oxfmt oxlint
 cd "$ROOT"
 
 bash_files=()
+# shellcheck disable=SC2311 # the function returns its own failures
 list="$(shell_files bash)"
 while IFS= read -r file; do bash_files+=("$file"); done <<<"$list"
 
 zsh_files=()
+# shellcheck disable=SC2311 # the function returns its own failures
 list="$(shell_files zsh)"
 while IFS= read -r file; do zsh_files+=("$file"); done <<<"$list"
 

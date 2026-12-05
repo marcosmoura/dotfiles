@@ -22,7 +22,9 @@ attempt() {
 install_node() {
   step "Node"
   local packages dictionaries
+  # shellcheck disable=SC2311 # the function returns its own failures
   packages="$(list npm)"
+  # shellcheck disable=SC2311 # the function returns its own failures
   dictionaries="$(list cspell-dictionaries)"
 
   if ! command -v bun >/dev/null 2>&1; then
@@ -50,6 +52,7 @@ install_python() {
   step "Python"
   need uv
   local packages venv="$HOME/.local/share/venv"
+  # shellcheck disable=SC2311 # the function returns its own failures
   packages="$(list pip)"
   [[ -x "$venv/bin/python" ]] || uv venv "$venv"
   # shellcheck disable=SC2086
@@ -59,6 +62,7 @@ install_python() {
 install_ruby() {
   step "Ruby"
   local gems
+  # shellcheck disable=SC2311 # the function returns its own failures
   gems="$(list gem)"
   # shellcheck disable=SC2086
   attempt gem install --conservative $gems
@@ -71,6 +75,7 @@ install_rust() {
 
   # Only what is missing: upgrades are topgrade's job, and compiling takes long.
   local crates installed crate
+  # shellcheck disable=SC2311 # the function returns its own failures
   crates="$(list cargo)"
   installed="$(cargo install --list)"
   while IFS= read -r crate; do
@@ -82,6 +87,7 @@ install_lua() {
   step "Lua"
   need luarocks
   local rocks rock
+  # shellcheck disable=SC2311 # the function returns its own failures
   rocks="$(list luarocks)"
   while IFS= read -r rock; do
     luarocks show "$rock" >/dev/null 2>&1 || attempt luarocks install "$rock"

@@ -9,6 +9,7 @@ cd "$ROOT"
 
 files=()
 for dialect in bash zsh; do
+  # shellcheck disable=SC2311 # the function returns its own failures
   list="$(shell_files "$dialect")"
   while IFS= read -r file; do files+=("$file"); done <<<"$list"
 done

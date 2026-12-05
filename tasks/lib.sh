@@ -32,8 +32,8 @@ need() {
 # .DS_Store or a rewritten .claude.json.
 managed() {
   local files names
-  files="$(git -C "$ROOT" ls-files -- home)"
-  names="$(cut -d/ -f2 <<<"$files")"
+  files="$(git -C "$ROOT" ls-files -- home)" || return
+  names="$(cut -d/ -f2 <<<"$files")" || return
   sort -u <<<"$names"
 }
 
@@ -55,7 +55,7 @@ use_runtimes() {
 # home/.config/zsh.
 shell_files() {
   local files
-  files="$(cd "$ROOT" && git ls-files -co --exclude-standard)"
+  files="$(cd "$ROOT" && git ls-files -co --exclude-standard)" || return
 
   case "$1" in
     zsh)

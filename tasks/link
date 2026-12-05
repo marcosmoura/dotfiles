@@ -11,6 +11,7 @@ step "Linking home/ into $HOME"
 [[ "$ROOT" == "$HOME/Projects/dotfiles" ]] ||
   warn "this repo is at $ROOT, but several configs expect ~/Projects/dotfiles"
 
+# shellcheck disable=SC2311 # the function returns its own failures
 entries="$(managed)"
 [[ -n "$entries" ]] || die "git lists no files under home/ (is $ROOT a git checkout?)"
 

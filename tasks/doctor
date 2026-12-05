@@ -30,6 +30,7 @@ is_zsh() { [[ "$SHELL" == */zsh ]]; }
 
 step "Links"
 check "repo is at ~/Projects/dotfiles" "move it there; configs under home/ name that path" in_place
+# shellcheck disable=SC2311 # the function returns its own failures
 entries="$(managed)"
 while IFS= read -r name; do
   check "~/$name" "mise run link" links_to "$HOME/$name" "$ROOT/home/$name"
