@@ -24,13 +24,9 @@ cached direnv direnv hook zsh && source $REPLY
 cached luarocks luarocks path --no-bin && source $REPLY
 
 # mise: runtime versions per directory. Its activation code contains the
-# current PATH, so it cannot be cached. VS Code's terminal gets the shims only.
+# current PATH, so it cannot be cached.
 if (($+commands[mise])); then
-  if [[ $TERM_PROGRAM == vscode ]]; then
-    eval "$(mise activate zsh --shims)"
-  else
-    eval "$(mise activate zsh)"
-  fi
+  eval "$(mise activate zsh)"
 fi
 
 # macOS provides an ssh-agent through launchd. This is for sessions without one.

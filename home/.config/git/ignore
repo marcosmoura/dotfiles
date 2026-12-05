@@ -27,7 +27,6 @@ Temporary Items
 *.swo
 *~
 .idea/
-.vscode/launch.json
 .session.vim
 
 # Environment

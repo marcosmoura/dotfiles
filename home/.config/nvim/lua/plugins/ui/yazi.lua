@@ -2,7 +2,7 @@ return {
   {
     "mikavilpas/yazi.nvim",
     cond = function()
-      return vim.fn.executable("yazi") and not vim.g.vscode
+      return vim.fn.executable("yazi") == 1
     end,
     event = "VeryLazy",
     keys = {

@@ -5,7 +5,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 use_runtimes
-need bun pnpm code
+need bun pnpm
 
 step "figkit"
 (cd "$ROOT/tools/figcraft" && bun install --frozen-lockfile)
@@ -19,7 +19,7 @@ step "OpenCode model-profiles plugin"
 step "OpenCode subagents plugin"
 (cd "$ROOT/tools/opencode/subagents" && pnpm install --frozen-lockfile)
 
-step "OpenCode CortexKit sidebar layout (Magic Context, AFT)"
+step "OpenCode CortexKit sidebar layout (Magic Context)"
 ck_patch="$ROOT/tools/opencode/cortexkit-sidebar/patch"
 "$ck_patch" ||
   warn "a CortexKit sidebar is unpatched; see tools/opencode/cortexkit-sidebar/patch"
@@ -27,7 +27,7 @@ ck_patch="$ROOT/tools/opencode/cortexkit-sidebar/patch"
 ck_domain="gui/$(id -u)"
 ck_agents="$HOME/Library/LaunchAgents"
 
-# The agent's previous name, from before it also patched AFT.
+# The agent's previous name.
 ck_retired="com.dotfiles.magic-context-sidebar"
 if [[ -f "$ck_agents/$ck_retired.plist" ]]; then
   launchctl bootout "$ck_domain/$ck_retired" >/dev/null 2>&1 || true
@@ -61,7 +61,6 @@ ck_new="$(
   <array>
     <string>$ck_cache</string>
     <string>$ck_cache/opencode-magic-context@latest</string>
-    <string>$ck_cache/aft-opencode@latest</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -85,14 +84,5 @@ else
     die "could not load the launch agent $ck_plist"
   info "loaded launch agent $ck_label"
 fi
-
-step "VS Code extension: Launch OpenCode"
-(
-  cd "$ROOT/tools/vscode/opencode-launcher"
-  pnpm install --frozen-lockfile
-  pnpm run package
-  version="$(node -p 'require("./package.json").version')"
-  code --install-extension "dist/opencode-launcher-$version.vsix" --force
-)
 
 ok "tools are installed"
