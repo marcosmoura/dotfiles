@@ -3,10 +3,6 @@
 // supported settings. This file is safe to hand-edit; plugins update individual
 // keys and preserve the rest (values and comments).
 {
-  "aft": {
-    "collapsed": true,
-    "footer": false,
-  },
   "magic-context": {
     "header": {
       "label": "Context",

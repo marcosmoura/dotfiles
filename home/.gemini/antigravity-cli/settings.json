@@ -1,16 +1,15 @@
 {
   "artifactReviewPolicy": "agent-decides",
-  "editorMode": "vim",
   "model": "Claude Sonnet 5.5 (Medium)",
   "notifications": true,
   "permissions": {
     "deny": [
-      "read_file(/Users/marcosmoura/.ssh)",
-      "read_file(/Users/marcosmoura/.aws)",
-      "read_file(/Users/marcosmoura/.gnupg)",
-      "read_file(/Users/marcosmoura/.secrets)",
-      "read_file(/Users/marcosmoura/.claude.json)",
-      "read_file(/Users/marcosmoura/.config/opencode/service.json)",
+      "read_file(~/.ssh)",
+      "read_file(~/.aws)",
+      "read_file(~/.gnupg)",
+      "read_file(~/.secrets)",
+      "read_file(~/.claude.json)",
+      "read_file(~/.config/opencode/service.json)",
       "command(regex:.*git( .*)? config .*user\\.(name|email).*)",
       "command(regex:.*git .*-c user\\..*)",
       "command(regex:.*git commit .*--author.*)",
@@ -26,14 +25,13 @@
     "enabled": true
   },
   "trustedWorkspaces": [
-    "/Users/marcosmoura/Projects/deck",
-    "/Users/marcosmoura/Projects/agent-workflow",
-    "/Users/marcosmoura/Projects/budget",
-    "/Users/marcosmoura/Projects/stache",
-    "/Users/marcosmoura/Projects/life-planner",
-    "/Users/marcosmoura/Projects/self-hosting",
-    "/Users/marcosmoura/Projects/deck/.worktrees/antigravity",
-    "/Users/marcosmoura/Projects/dotfiles"
+    "~/Projects/deck",
+    "~/Projects/agent-workflow",
+    "~/Projects/budget",
+    "~/Projects/stache",
+    "~/Projects/life-planner",
+    "~/Projects/dotfiles",
+    "/Users/marcosmoura/Projects/budget"
   ],
   "useG1Credits": true
 }
