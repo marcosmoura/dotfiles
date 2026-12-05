@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Make the CortexKit plugins' sidebar blocks (Magic Context and AFT) line up
-# with OpenCode's own sidebar sections.
+# Make the Magic Context sidebar block line up with OpenCode's own sidebar
+# sections.
 #
-# Neither plugin has a setting for this, so their compiled TUI in OpenCode's
-# npm cache is edited in place: each block loses its border and padding (which
+# The plugin has no setting for this, so its compiled TUI in OpenCode's npm
+# cache is edited in place: the block loses its border and padding (which
 # indented it from MCP, Subagents and the rest), and its header loses the
 # accent-colored badge, leaving plain bold text like the host's headers.
 #
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 cache="${HOME}/.cache/opencode/npm/@cortexkit"
-targets="mc-sidebar aft-panel aft-header"
+targets="mc-sidebar"
 
 # Set what one target edits: the cached package (`pkg`), the file inside each
 # copy (`rel`), whole lines to drop (`drop`) and pairs of exact text, upstream
@@ -40,33 +40,6 @@ target() {
     swap=(
       '_v$12 = props.theme.accent,' '_v$12 = "transparent",'
       '_v$13 = badgeTextColor(props.theme.accent, props.theme.background),' '_v$13 = props.theme.text,'
-    )
-    ;;
-  aft-panel)
-    pkg="aft-opencode"
-    rel="src/tui-compiled/sidebar-view.tsx"
-    # The block's border, border color and padding.
-    drop=(
-      '    _$setProp(_el$24, "border", SINGLE_BORDER);'
-      '    _$setProp(_el$24, "paddingTop", 1);'
-      '    _$setProp(_el$24, "paddingBottom", 1);'
-      '    _$setProp(_el$24, "paddingLeft", 1);'
-      '    _$setProp(_el$24, "paddingRight", 1);'
-      '    _$effect(_$p => _$setProp(_el$24, "borderColor", props.palette.border, _$p));'
-    )
-    swap=()
-    ;;
-  aft-header)
-    pkg="aft-opencode"
-    rel="src/tui-compiled/shared-sidebar-host.tsx"
-    # The badge's padding, background and inverted label color.
-    drop=(
-      '      _$setProp(_el$44, "paddingLeft", 1);'
-      '      _$setProp(_el$44, "paddingRight", 1);'
-    )
-    swap=(
-      'var _v$14 = invertBadge() ? props.theme?.accent : undefined,' 'var _v$14 = undefined,'
-      '_v$15 = invertBadge() ? props.theme?.background : context.theme.accent;' '_v$15 = context.theme.text;'
     )
     ;;
   *)

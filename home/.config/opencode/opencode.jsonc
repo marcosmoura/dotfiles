@@ -146,10 +146,6 @@
     "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/model-profiles",
     "~/Projects/dotfiles/tools/opencode/subagents",
-    "@cortexkit/aft-opencode@0.68.1",
-    // AFT's shell and patch tools replace OpenCode's own.
-    "-opencode.tool.patch",
-    "-opencode.tool.shell",
   ],
 
   "lsp": true,
