@@ -54,6 +54,7 @@
         "claude-haiku-5-5": { "disabled": true },
         "gemini-4-argon": { "disabled": true },
         "gpt-5.6-luna": { "disabled": true },
+        "glm-5.3": { "disabled": true },
         "hy3": { "disabled": true },
         "hy4-preview": { "disabled": true },
         "kimi-k2.7-code": { "disabled": true },
