@@ -19,6 +19,9 @@ step "OpenCode model-profiles plugin"
 step "OpenCode subagents plugin"
 (cd "$ROOT/tools/opencode/subagents" && pnpm install --frozen-lockfile)
 
+step "OpenCode Antigravity bridge plugin"
+(cd "$ROOT/tools/opencode/agy" && pnpm install --frozen-lockfile)
+
 step "OpenCode CortexKit sidebar layout (Magic Context)"
 ck_patch="$ROOT/tools/opencode/cortexkit-sidebar/patch"
 "$ck_patch" ||

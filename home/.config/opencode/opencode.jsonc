@@ -47,6 +47,18 @@
       },
     },
 
+    // Keep only Gemini 4 Neon and Gemini 4 Hydrogen.
+    "agy": {
+      "models": {
+        "claude-opus-5-5": { "disabled": true },
+        "claude-sonnet-5-5": { "disabled": true },
+        "gemini-4-carbon": { "disabled": true },
+        "gemini-pro-orchestrator": { "disabled": true },
+        "gemini-pro-orchestrator-argon": { "disabled": true },
+        "gemini-pro-orchestrator-neon": { "disabled": true },
+      },
+    },
+
     // Hidden: Meta models (Muse Spark), older versions of each model, and
     // models another provider also offers.
     "opencode-go": {
@@ -143,6 +155,8 @@
   ],
 
   "plugins": [
+    // First, so it reads each prompt before Magic Context rewrites messages.
+    "~/Projects/dotfiles/tools/opencode/agy",
     "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/model-profiles",
     "~/Projects/dotfiles/tools/opencode/subagents",
