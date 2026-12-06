@@ -11,15 +11,24 @@ input="$(cat)"
 state_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agy-statusline"
 mkdir -p "$state_dir" 2>/dev/null
 
-fields="$(jq -r '[(.session_id // "none"), (.context_window.total_output_tokens // 0), (.agent_state // "idle")] | @tsv' <<<"$input" 2>/dev/null)" || fields="none 0 idle"
-read -r sid out_tokens state <<<"$fields"
+fields="$(jq -r '[
+  (if (.session_id // "") == "" then "none" else (.session_id | tostring | gsub("[\t\r\n]"; "")) end),
+  ((.context_window.total_output_tokens // 0) | if type == "number" then floor else 0 end),
+  (if (.agent_state // "") == "" then "idle" else (.agent_state | tostring | gsub("[\t\r\n]"; "")) end)
+] | @tsv' <<<"$input" 2>/dev/null)" || fields=$'none\t0\tidle'
+IFS=$'\t' read -r sid out_tokens state <<<"$fields"
+[[ "$out_tokens" =~ ^[0-9]+$ ]] || out_tokens=0
 sid="${sid//[^A-Za-z0-9_-]/}"
 tps=""
 if [[ -n "$sid" ]]; then
   file="$state_dir/$sid"
   now="$(date +%s)"
   prev_ts=0 prev_tokens=0 prev_tps=""
-  [[ -f "$file" ]] && read -r prev_ts prev_tokens prev_tps <"$file"
+  if [[ -f "$file" ]]; then
+    read -r prev_ts prev_tokens prev_tps <"$file" || true
+  fi
+  [[ "$prev_ts" =~ ^[0-9]+$ ]] || prev_ts=0
+  [[ "$prev_tokens" =~ ^[0-9]+$ ]] || prev_tokens=0
   tps="$prev_tps"
   if [[ "$state" != "idle" ]] && ((out_tokens > prev_tokens && prev_ts > 0)); then
     dt=$((now - prev_ts))

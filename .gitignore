@@ -101,3 +101,5 @@ sops/
 
 # Swift: SwiftPM links these into ~/Library; none of it is config
 home/.config/swiftpm/
+home/.config/deck/run/
+home/.config/deck/state/

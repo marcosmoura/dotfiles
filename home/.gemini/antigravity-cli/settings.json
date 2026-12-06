@@ -1,6 +1,6 @@
 {
   "artifactReviewPolicy": "agent-decides",
-  "model": "Claude Sonnet 5.5 (Medium)",
+  "model": "Gemini 4 Hydrogen (Medium)",
   "notifications": true,
   "permissions": {
     "deny": [
@@ -31,7 +31,8 @@
     "~/Projects/stache",
     "~/Projects/life-planner",
     "~/Projects/dotfiles",
-    "/Users/marcosmoura/Projects/budget"
+    "/Users/marcosmoura/Projects/budget",
+    "/Users/marcosmoura/Projects/dotfiles"
   ],
   "useG1Credits": true
 }
