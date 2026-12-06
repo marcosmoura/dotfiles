@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Register the MCP servers Claude Code and Antigravity keep outside their tracked config"
+#MISE description="Register the MCP servers and hooks Claude Code and Antigravity keep outside their tracked config"
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -63,3 +63,37 @@ else
 fi
 add_agy grep https://mcp.grep.app
 add_agy deepwiki https://mcp.deepwiki.com/mcp
+
+step "Registering Antigravity hooks"
+
+# Antigravity loads global hooks from ~/.gemini/config/hooks.json. Other tools
+# (deck) write their own entries to that file, so it is not tracked; this entry
+# is merged into it. The hook keeps the agent out of dotenv files.
+need jq
+hooks_file="$HOME/.gemini/config/hooks.json"
+env_guard="$HOME/.gemini/antigravity-cli/env-guard.sh"
+hooks_old='{}'
+if [[ -s "$hooks_file" ]]; then
+  hooks_old="$(<"$hooks_file")"
+fi
+hooks_new="$(
+  jq --arg command "$env_guard" '
+    .["env-guard"] = {
+      PreToolUse: [
+        {
+          matcher: "read_file|view_file|run_command",
+          hooks: [{ type: "command", command: $command, timeout: 10 }]
+        }
+      ]
+    }' <<<"$hooks_old"
+)" || die "could not read $hooks_file"
+hooks_before="$(jq -S . <<<"$hooks_old")"
+hooks_after="$(jq -S . <<<"$hooks_new")"
+if [[ "$hooks_before" == "$hooks_after" ]]; then
+  ok "env-guard is already registered with Antigravity"
+else
+  mkdir -p "$(dirname "$hooks_file")"
+  printf '%s\n' "$hooks_new" >"$hooks_file.tmp"
+  mv "$hooks_file.tmp" "$hooks_file"
+  info "registered env-guard with Antigravity"
+fi
