@@ -120,8 +120,9 @@ screen = "main"
 rules = [
   { app_id = "com.mitchellh.ghostty" },
   { app_id = "com.apple.dt.Devices" },
-  { app_id = "io.github.marcosmoura.deck" }
-  { app_id = "io.github.marcosmoura.deck" }
+  { app_id = "io.github.marcosmoura.deck" },
+  { app_id = "com.superlogical.rex" },
+  { app_id = "dev.herdr.app" },
 ]
 
 [[workspaces]]
