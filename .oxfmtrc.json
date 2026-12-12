@@ -13,7 +13,10 @@
     "**/bun.lock",
     "**/pnpm-lock.yaml",
     "**/pnpm-workspace.yaml",
-    "home/.config/nvim/lazy-lock.json"
+    "home/.config/nvim/lazy-lock.json",
+    "home/.config/opencode/herdr-opencode/**",
+    "home/.config/opencode/herdr-tui-session.js",
+    "home/.config/opencode/plugins/herdr-agent-state.js"
   ],
   "printWidth": 100,
   "semi": true,

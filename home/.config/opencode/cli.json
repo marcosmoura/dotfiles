@@ -53,5 +53,5 @@
     "timeout": 2500
   },
   "highlights": true,
-  "plugins": ["*", "-opencode.sidebar.context"]
+  "plugins": ["*", "-opencode.sidebar.context", "./herdr-opencode"]
 }

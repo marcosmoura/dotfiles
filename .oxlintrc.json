@@ -14,7 +14,10 @@
     "**/playwright-report/**",
     "**/target/**",
     "**/test-results/**",
-    ".worktrees/**"
+    ".worktrees/**",
+    "home/.config/opencode/herdr-opencode/**",
+    "home/.config/opencode/herdr-tui-session.js",
+    "home/.config/opencode/plugins/herdr-agent-state.js"
   ],
   "plugins": ["eslint", "typescript", "import", "oxc", "unicorn"],
   "rules": {
