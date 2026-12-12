@@ -1,3 +1,4 @@
+import { shorten } from '@dotfiles/opencode-extras-core/text';
 // A sidebar section with a rail of the session's prompts, as prompt-rail draws one for Claude Code:
 // a thick tick marks the prompt being read, a click on one scrolls the transcript to it, and the
 // prompts waiting for the running turn follow the sent ones. Opened, the rail is a window of the
@@ -23,7 +24,6 @@ import {
   type Queued,
   type Transcript,
 } from './prompts.js';
-import { shorten } from './timeline.js';
 
 /** The rows of the opened rail: a window that keeps the prompt being read in it. */
 const MAX_PROMPTS = 8;

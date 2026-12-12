@@ -1,3 +1,12 @@
+# One plugin per directory, each listed in opencode.jsonc on its own; core holds what they share.
+packages:
+  - core
+  - message-timestamp
+  - prompt-rail
+  - provider
+  - skills
+  - subagents
+
 allowBuilds:
   msgpackr-extract: false
   protobufjs: false

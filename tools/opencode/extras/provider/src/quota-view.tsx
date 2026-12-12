@@ -1,5 +1,5 @@
 import type { Plugin } from '@opencode/plugin/tui';
-import { createEffect, Index, Show } from 'solid-js';
+import { createEffect, createMemo, Index, Show } from 'solid-js';
 
 import {
   formatMeter,
@@ -12,8 +12,9 @@ import {
   type OpenCodeLimits,
   type Quota,
 } from './quota.js';
-import { ExtrasRpc } from './rpc.js';
+import { ProviderRpc } from './rpc.js';
 import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from './server.js';
+import { formatSpeed, latestSpeed, type SpeedMessage } from './speed.js';
 
 interface Entry {
   quota: Quota;
@@ -88,7 +89,7 @@ export function registerQuotaSidebar(
 
   const serverQuota = async (providerID: string): Promise<Quota> => {
     try {
-      return (await context.client.rpc(ExtrasRpc).quota({ providerID })) as Quota;
+      return (await context.client.rpc(ProviderRpc).quota({ providerID })) as Quota;
     } catch (error) {
       // The background service loads a plugin's server half once per process
       // and does not pick up changes until `opencode service restart`.
@@ -140,7 +141,7 @@ export function registerQuotaSidebar(
 
   const unregister = context.ui.slot({
     append: 'sidebar.content',
-    render: () => {
+    render: (props) => {
       createEffect(() => {
         const providerID = currentProvider();
         if (providerID) {
@@ -187,6 +188,14 @@ export function registerQuotaSidebar(
         return value?.status === 'ok' ? value.monthSpend : undefined;
       };
       const reset = () => nextReset(meters(), Date.now());
+      // The session's latest answer: its messages change with every streamed chunk, so the
+      // estimate while it streams moves with them.
+      const speed = createMemo(() =>
+        latestSpeed(
+          context.data.session.message.list(props.sessionID) as SpeedMessage[],
+          Date.now(),
+        ),
+      );
       const toggle = () => void updateView((draft) => void (draft.open = !draft.open));
 
       return (
@@ -194,14 +203,22 @@ export function registerQuotaSidebar(
           {/* Drawn like the host's own sidebar headers (Todo, MCP). */}
           <box flexDirection="row" gap={1} onMouseDown={toggle}>
             <text fg={theme.text.base}>{view.open ? '▼' : '▶'}</text>
-            <text fg={theme.text.base}>
+            <text fg={theme.text.base} wrapMode="none" truncate>
               <b>Provider</b>
+              {/* Collapsed, the provider goes in the header, as MCP's count does. */}
+              <Show when={!view.open}>
+                <span style={{ fg: theme.text.muted }}>{` (${provider()})`}</span>
+              </Show>
             </text>
           </box>
-          {/* Collapsed, the section is its header alone, like the host's own. */}
           <Show when={view.open}>
             <text fg={theme.text.base} wrapMode="none" truncate>
               {provider()}
+              <Show when={speed()}>
+                {(value) => (
+                  <span style={{ fg: theme.text.muted }}>{` - ${formatSpeed(value())}`}</span>
+                )}
+              </Show>
             </text>
             <Show
               when={meters().length > 0}

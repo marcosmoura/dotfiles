@@ -1,3 +1,4 @@
+import { shorten } from '@dotfiles/opencode-extras-core/text';
 // A sidebar section listing the subagents of the session, three lines each: its status, number,
 // title and clock; its agent, model and variant, with how full its context is at the line's end;
 // its run on the time axis the listed subagents share. Every running subagent is listed first, by
@@ -25,7 +26,6 @@ import {
   arrange,
   lanes,
   prettyModel,
-  shorten,
   statusOf,
   treeOrder,
   type Status,

@@ -1,0 +1,13 @@
+{
+  "name": "opencode-extras-prompt-rail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./tui": "./tui.ts"
+  },
+  "dependencies": {
+    "@dotfiles/opencode-extras-core": "workspace:*"
+  }
+}

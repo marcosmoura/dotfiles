@@ -80,6 +80,23 @@
     },
   },
 
+  "plugins": [
+    // First, so it reads each prompt before Magic Context rewrites messages.
+    "~/Projects/dotfiles/tools/opencode/agy",
+
+    // Watchdog plugin, to restart OpenCode if it crashes or hangs.
+    "@dukelog/opencode-watchdog@latest",
+
+    // The sidebar shows plugin sections in this order
+    // OpenCode's own (MCP): Skills -> Magic Context -> the rest.
+    "~/Projects/dotfiles/tools/opencode/extras/skills",
+    "@cortexkit/opencode-magic-context",
+    "~/Projects/dotfiles/tools/opencode/extras/provider",
+    "~/Projects/dotfiles/tools/opencode/extras/prompt-rail",
+    "~/Projects/dotfiles/tools/opencode/extras/subagents",
+    "~/Projects/dotfiles/tools/opencode/extras/message-timestamp",
+  ],
+
   "mcp": {
     "servers": {
       "context7": {
@@ -152,14 +169,6 @@
     { "action": "shell", "resource": "*--author*", "effect": "deny" },
     { "action": "shell", "resource": "*GIT_AUTHOR_*", "effect": "deny" },
     { "action": "shell", "resource": "*GIT_COMMITTER_*", "effect": "deny" },
-  ],
-
-  "plugins": [
-    // First, so it reads each prompt before Magic Context rewrites messages.
-    "~/Projects/dotfiles/tools/opencode/agy",
-    "@cortexkit/opencode-magic-context",
-    "~/Projects/dotfiles/tools/opencode/extras",
-    "@dukelog/opencode-watchdog@latest",
   ],
 
   "lsp": true,

@@ -6,17 +6,15 @@ import { describe, expect, test } from 'bun:test';
 const { ensureSolidTransformPlugin } = await import('@opentui/solid/bun-plugin');
 ensureSolidTransformPlugin();
 const { createStore, produce } = await import('solid-js/store');
-const { default: plugin } = await import('../src/tui.js');
+const { default: plugin } = await import('../tui.js');
+const { default: server } = await import('../index.js');
 
-describe('terminal plugin', () => {
-  test('adds the Provider, Prompts and Subagents sections and the message times, and removes them all', () => {
+describe('plugin', () => {
+  test('adds the Skills section to the sidebar, and removes it', () => {
     const slots: string[] = [];
-    let unregistered = 0;
     const frames = new Set<unknown>();
-    // Each section keeps its open state under its own key just before it claims its slot.
-    let lastKey = '';
-    const store = <T extends object>(key: string, input: { initial: T }) => {
-      lastKey = key;
+    let unregistered = 0;
+    const store = <T extends object>(_key: string, input: { initial: T }) => {
       const [state, setState] = createStore(input.initial);
       return [state, (update: (draft: T) => void) => setState(produce(update))] as const;
     };
@@ -29,21 +27,20 @@ describe('terminal plugin', () => {
         requestRender: () => {},
       },
       ui: {
-        slot: (input: { append: string; render: () => unknown }) => {
-          slots.push(lastKey);
-          expect(input.append).toBe('sidebar.content');
+        slot: (input: { append: string }) => {
+          slots.push(input.append);
           return () => void (unregistered += 1);
         },
       },
     };
 
-    expect(plugin.id).toBe('dotfiles.extras.tui');
+    expect(plugin.id).toBe('dotfiles.extras.skills');
+    expect(server.id).toBe('dotfiles.extras.skills');
     const cleanup = plugin.setup!(context as never) as () => void;
-    expect(slots).toEqual(['quota-view', 'prompts', 'subagents']);
-    // The prompt rail and the message times each follow the transcript.
-    expect(frames.size).toBe(2);
+    expect(slots).toEqual(['sidebar.content']);
+    expect(frames.size).toBe(0);
     cleanup();
-    expect(unregistered).toBe(3);
+    expect(unregistered).toBe(1);
     expect(frames.size).toBe(0);
   });
 });

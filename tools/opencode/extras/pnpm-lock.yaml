@@ -211,6 +211,26 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  core: {}
+
+  message-timestamp: {}
+
+  prompt-rail:
+    dependencies:
+      '@dotfiles/opencode-extras-core':
+        specifier: workspace:*
+        version: link:../core
+
+  provider: {}
+
+  skills: {}
+
+  subagents:
+    dependencies:
+      '@dotfiles/opencode-extras-core':
+        specifier: workspace:*
+        version: link:../core
+
 packages:
 
   '@ai-sdk/provider@3.0.19':

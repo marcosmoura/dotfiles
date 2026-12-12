@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   axisEnd,
-  cells,
   contextOf,
   endOf,
   fmtClock,
@@ -10,7 +9,6 @@ import {
   arrange,
   lanes,
   prettyModel,
-  shorten,
   statusOf,
   treeOrder,
   type Status,
@@ -120,20 +118,6 @@ test('fmtTokens', () => {
   expect(fmtTokens(999)).toBe('999');
   expect(fmtTokens(999_499)).toBe('999K');
   expect(fmtTokens(999_500)).toBe('1.0M');
-});
-
-test('cells counts wide characters twice', () => {
-  expect(cells('abc')).toBe(3);
-  expect(cells('a🚀')).toBe(3);
-});
-
-test('shorten', () => {
-  expect(shorten('abc', 5)).toBe('abc');
-  expect(shorten('abcdef', 4)).toBe('abc…');
-  expect(shorten('abcdef', 1)).toBe('…');
-  expect(shorten('abc', 0)).toBe('');
-  expect(shorten('ab🚀cd', 4)).toBe('ab…');
-  expect(shorten('ab🚀cd', 5)).toBe('ab🚀…');
 });
 
 test('prettyModel', () => {

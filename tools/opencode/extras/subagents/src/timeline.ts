@@ -129,27 +129,6 @@ export const fmtTokens = (n: number) =>
       ? `${Math.round(n / 1000)}K`
       : `${(n / 1_000_000).toFixed(1)}M`;
 
-/** The terminal cells a string takes: a wide character such as an emoji takes two. */
-export const cells = (s: string) => Bun.stringWidth(s);
-
-/** Cuts a string to `max` cells, ending it with an ellipsis when cut. */
-export const shorten = (s: string, max: number) => {
-  if (max <= 0) {
-    return '';
-  }
-  if (cells(s) <= max) {
-    return s;
-  }
-  let out = '';
-  for (const ch of s) {
-    if (cells(out + ch) > max - 1) {
-      break;
-    }
-    out += ch;
-  }
-  return `${out}…`;
-};
-
 /** `claude-haiku-5-5` reads `Haiku 5.5`; a display name drops its `Claude ` prefix. */
 export const prettyModel = (id: string, name?: string) => {
   if (name) {

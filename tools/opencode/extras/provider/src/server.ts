@@ -16,7 +16,7 @@ import {
   type Meter,
   type Quota,
 } from './quota.js';
-import { ExtrasRpc } from './rpc.js';
+import { ProviderRpc } from './rpc.js';
 
 type Credential =
   | { type: 'oauth'; access: string; expires?: number; refresh?: string }
@@ -234,7 +234,7 @@ export const readClaudeCodeKeychain = (): Promise<string | undefined> =>
   });
 
 export const serverPlugin: Plugin.Plugin = {
-  id: 'dotfiles.extras',
+  id: 'dotfiles.extras.provider',
   async setup(context) {
     const rateLimits = new Map<string, Meter[]>();
     const responses = await context.session.hook(
@@ -268,7 +268,7 @@ export const serverPlugin: Plugin.Plugin = {
       fetch: (url, init) => fetch(url, init),
     };
 
-    const registration = await context.rpc.register(ExtrasRpc, {
+    const registration = await context.rpc.register(ProviderRpc, {
       quota: async (input) => {
         const { providerID } = input as { providerID: string };
         return lookupQuota(providerID, deps);

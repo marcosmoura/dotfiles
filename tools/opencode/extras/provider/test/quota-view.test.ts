@@ -21,13 +21,14 @@ function makeHost(
     quota?: () => Promise<Quota>;
     cached?: Record<string, unknown>;
     spend?: () => Promise<number | undefined>;
+    messages?: unknown[];
   } = {},
 ) {
   const [model, setModel] = createStore({ current: options.model && { ...options.model } });
   const calls: string[] = [];
   const inputs: Array<{ providerID: string }> = [];
   const listeners: Record<string, Array<() => void>> = {};
-  let render: (() => JSX.Element) | undefined;
+  let render: ((props: { sessionID: string }) => JSX.Element) | undefined;
   let unregistered = 0;
 
   const store = <T extends object>(initial: T) => {
@@ -61,6 +62,7 @@ function makeHost(
           listeners[type] = listeners[type]!.filter((item) => item !== handler);
         };
       },
+      session: { message: { list: () => options.messages ?? [] } },
       location: {
         default: () => ({ directory: '/repo' }),
         provider: {
@@ -82,7 +84,7 @@ function makeHost(
     },
     ui: {
       model: { current: () => model.current },
-      slot: (input: { append: string; render: () => JSX.Element }) => {
+      slot: (input: { append: string; render: (props: { sessionID: string }) => JSX.Element }) => {
         expect(input.append).toBe('sidebar.content');
         render = input.render;
         return () => void (unregistered += 1);
@@ -101,7 +103,7 @@ function makeHost(
     listeners: (type: string) => listeners[type]?.length ?? 0,
     select: (next: Model) => setModel('current', next),
     mount: async () => {
-      const setup = await testRender(() => render!(), { width: 50, height: 8 });
+      const setup = await testRender(() => render!({ sessionID: 's1' }), { width: 50, height: 8 });
       mounted.push(setup);
       await setup.renderOnce();
       return setup;
@@ -286,7 +288,33 @@ describe('quota sidebar rendering', () => {
     const { setup } = await frameOf(host);
     await setup.mockMouse.click(2, 0);
     await setup.renderOnce();
-    expect(lines(setup.captureCharFrame())).toEqual(['▶ Provider']);
+    // As MCP's header shows its count: the provider, muted.
+    expect(lines(setup.captureCharFrame())).toEqual(['▶ Provider (Anthropic)']);
+    expect(setup.captureSpans().lines[0]!.spans.map((span) => span.text)).toContain(' (Anthropic)');
+  });
+
+  test("the session's latest answer speed follows the provider, as its footer measures it", async () => {
+    const host = makeHost({
+      model: ANTHROPIC,
+      messages: [
+        { id: 'm1', type: 'user', time: { created: 0 } },
+        // 100 tokens over the 0.5s each of two steps streamed, after their first tokens.
+        {
+          id: 'm2',
+          type: 'assistant',
+          time: { created: 0, firstToken: 1000, streamed: 1500 },
+          tokens: { output: 40, reasoning: 10 },
+        },
+        {
+          id: 'm3',
+          type: 'assistant',
+          time: { created: 2000, firstToken: 2500, streamed: 3000 },
+          tokens: { output: 50, reasoning: 0 },
+        },
+      ],
+    });
+    const { frame } = await frameOf(host);
+    expect(frame[1]).toBe('Anthropic - 100.0 tok/s');
   });
 });
 

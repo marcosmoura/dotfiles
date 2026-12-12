@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import serverEntry from '../index.js';
-import { ExtrasRpc } from '../src/rpc.js';
+import { ProviderRpc } from '../src/rpc.js';
 import {
   CLAUDE_USAGE_BACKOFF,
   CLAUDE_USAGE_TTL,
@@ -302,14 +302,14 @@ describe('serverPlugin', () => {
 
   test('the package entry is the server plugin', () => {
     expect(serverEntry).toBe(serverPlugin);
-    expect(ExtrasRpc.id).toBe('dotfiles-extras');
+    expect(ProviderRpc.id).toBe('dotfiles-extras-provider');
   });
 
   test('serves quota over the RPC from the rate limits of Anthropic responses', async () => {
     const { context, state } = makeContext();
     const cleanup = (await serverPlugin.setup(context as never)) as () => Promise<void>;
 
-    expect(state.rpc?.definition).toBe(ExtrasRpc);
+    expect(state.rpc?.definition).toBe(ProviderRpc);
     expect(state.hook?.name).toBe('http.response');
     expect(state.hook?.filter).toEqual({ providerID: 'anthropic' });
     expect(await state.rpc!.quota({ providerID: 'anthropic' })).toEqual({
