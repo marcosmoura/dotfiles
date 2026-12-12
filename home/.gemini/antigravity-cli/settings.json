@@ -1,6 +1,7 @@
 {
+  "allowNonWorkspaceAccess": true,
   "artifactReviewPolicy": "agent-decides",
-  "model": "Gemini 4 Hydrogen (Medium)",
+  "model": "Orchestrator (Neon)",
   "notifications": true,
   "permissions": {
     "deny": [
@@ -24,15 +25,6 @@
     "command": "bash $HOME/.gemini/antigravity-cli/statusline.sh",
     "enabled": true
   },
-  "trustedWorkspaces": [
-    "~/Projects/deck",
-    "~/Projects/agent-workflow",
-    "~/Projects/budget",
-    "~/Projects/stache",
-    "~/Projects/life-planner",
-    "~/Projects/dotfiles",
-    "/Users/marcosmoura/Projects/budget",
-    "/Users/marcosmoura/Projects/dotfiles"
-  ],
+  "trustedWorkspaces": ["/Users/marcosmoura/Projects/budget"],
   "useG1Credits": true
 }

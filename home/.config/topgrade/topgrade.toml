@@ -1,5 +1,5 @@
 [misc]
-no_retry = true
+ask_retry = false
 cleanup = true
 disable = ["git_repos", "node"]
 

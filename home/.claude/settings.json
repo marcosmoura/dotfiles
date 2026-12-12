@@ -85,6 +85,25 @@
             "async": true
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/marcosmoura/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -163,6 +182,28 @@
           }
         ]
       }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/marcosmoura/.local/bin/deck agent-event --agent claude",
+            "async": true
+          }
+        ]
+      }
     ]
   },
   "worktree": {
@@ -183,8 +224,7 @@
     "dream@dotfiles": true,
     "code-review-anthropics@anthropic-plugin-directory": true,
     "context7@anthropic-plugin-directory": true,
-    "code-simplifier@anthropic-plugin-directory": true,
-    "agent-workflow@agent-workflow": true
+    "code-simplifier@anthropic-plugin-directory": true
   },
   "extraKnownMarketplaces": {
     "humanizer": {
@@ -197,13 +237,6 @@
       "source": {
         "source": "directory",
         "path": "/Users/marcosmoura/Projects/dotfiles/tools/claude"
-      }
-    },
-    "agent-workflow": {
-      "source": {
-        "source": "github",
-        "repo": "marcosmoura/agent-workflow",
-        "ref": "release"
       }
     }
   },

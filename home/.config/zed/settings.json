@@ -98,7 +98,7 @@
   "cursor_blink": true,
   "cursor_shape": "bar",
   "edit_predictions": {
-    "mode": "eager",
+    "mode": "subtle",
     "allow_data_collection": "no",
     "provider": "copilot"
   },

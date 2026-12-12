@@ -1,1 +1,10 @@
+globalPackagesConfig:
+  permissions:
+    agent-browser:
+      build: false
+      skills: true
+    nx:
+      build: true
+  skills:
+    dirs: ['.agent/skills', '.agents/skills', '.claude/skills', '.gemini/skills']
 storeDir: /Users/marcosmoura/Library/pnpm/store/v11
