@@ -1,0 +1,26 @@
+{
+  "zoom": 1,
+  "sounds": {
+    "enabled": true
+  },
+  "font_ligatures": false,
+  "terminal_rtl": false,
+  "terminal_line_height": 1.18,
+  "terminal_cell_width": 0.9,
+  "terminal_scroll_speed": 1,
+  "minimum_contrast": 1,
+  "appearance": "dark",
+  "layouts": {
+    "mocha": {
+      "pane_gaps": "8",
+      "sidebar_button": "rail",
+      "space_marks": "color"
+    }
+  },
+  "font": "Maple Mono NF",
+  "font_size": 17,
+  "font_weight": 400,
+  "ui_font": "Maple Mono NF",
+  "telemetry": false,
+  "font_weight_bold": 650
+}

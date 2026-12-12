@@ -28,6 +28,24 @@ home/.config/yazi/plugins/
 home/.config/zed/prompts/
 .cortexkit/
 
+# Herdr: only the personal setup is tracked. Herdr rewrites its shipped layouts, mods,
+# themes, icons, docs and type files on every start, and keeps state and caches here.
+home/.config/herdr-app/*
+!home/.config/herdr-app/AGENTS.local.md
+!home/.config/herdr-app/settings.json
+!home/.config/herdr-app/layouts/
+home/.config/herdr-app/layouts/*
+!home/.config/herdr-app/layouts/mocha.json
+!home/.config/herdr-app/themes/
+home/.config/herdr-app/themes/*
+!home/.config/herdr-app/themes/catppuccin-mocha.json
+!home/.config/herdr-app/mods/
+home/.config/herdr-app/mods/*
+!home/.config/herdr-app/mods/deck-side/
+!home/.config/herdr-app/mods/deck-new-menu/
+home/.config/herdr-app/mods/*/gpui-kit.d.ts
+home/.config/herdr-app/mods/*/jsconfig.json
+
 # Git identity (machine-specific, created by `mise run identity`)
 home/.config/git/identity
 

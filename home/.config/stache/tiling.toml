@@ -117,7 +117,12 @@ rules = [{ app_id = "com.apple.finder" }]
 name = "terminal"
 layout = "master"
 screen = "main"
-rules = [{ app_id = "com.mitchellh.ghostty" }, { app_id = "com.apple.dt.Devices" }]
+rules = [
+  { app_id = "com.mitchellh.ghostty" },
+  { app_id = "com.apple.dt.Devices" },
+  { app_id = "io.github.marcosmoura.deck" }
+  { app_id = "io.github.marcosmoura.deck" }
+]
 
 [[workspaces]]
 name = "coding"
