@@ -1,9 +1,9 @@
 # OpenCode extras
 
-Local OpenCode V2 plugin for personal additions to OpenCode. So far it adds two
-sections to the session sidebar (the provider behind the selected model with
-its quota, and the session's subagents) and times on the session transcript's
-messages.
+Local OpenCode V2 plugin for personal additions to OpenCode. So far it adds
+three sections to the session sidebar (the provider behind the selected model
+with its quota, a rail of the session's prompts, and the session's subagents)
+and times on the session transcript's messages.
 
 ## Provider
 
@@ -74,6 +74,36 @@ endpoint for generic clients, so requests send Claude Code's User-Agent
 open TUI: one request per 5 minutes at most, and after an HTTP 429 none for 15
 minutes, keeping the last known meters (or showing `rate limited` when there
 are none).
+
+## Prompts
+
+A rail of the prompts you sent in the session, as
+[prompt-rail](https://github.com/oikon48/prompt-rail) draws one for Claude Code:
+
+```text
+▼ Prompts 4
+─ commit everything still
+━ also, remove these 3 files from th…
+─ and format again
+─ commit all the files now
+```
+
+A thick tick marks the prompt being read: the one whose turn holds the topmost
+row in view. A click on a prompt takes the transcript there with OpenCode's own
+steps to the previous or next prompt, one at a time: a step mounts every row
+first (OpenCode mounts only the rows near the view), and OpenCode's prompt keys
+then carry on from the prompt the rail went to. A jump that ends at the bottom
+of the transcript follows new output again. The rail lists the prompts
+OpenCode has loaded; older ones join it as the transcript loads them.
+
+Opened, the rail is a window of eight prompts around the one being read, with
+`+N earlier` and `+N later` for the rest; closed, it is that one alone. A
+prompt is its text on one line, shortened to the sidebar's width; one with
+images only is left out.
+
+Like the message times, this reads the TUI's render tree, which is not public
+API: if an OpenCode update changes it, a warning says the rail stopped
+following the transcript, and the list of prompts stays.
 
 ## Subagents
 

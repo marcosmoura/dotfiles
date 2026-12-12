@@ -9,11 +9,14 @@ const { createStore, produce } = await import('solid-js/store');
 const { default: plugin } = await import('../src/tui.js');
 
 describe('terminal plugin', () => {
-  test('adds the Provider and Subagents sections and the message times, and removes them all', () => {
+  test('adds the Provider, Prompts and Subagents sections and the message times, and removes them all', () => {
     const slots: string[] = [];
     let unregistered = 0;
     const frames = new Set<unknown>();
-    const store = <T extends object>(_key: string, input: { initial: T }) => {
+    // Each section keeps its open state under its own key just before it claims its slot.
+    let lastKey = '';
+    const store = <T extends object>(key: string, input: { initial: T }) => {
+      lastKey = key;
       const [state, setState] = createStore(input.initial);
       return [state, (update: (draft: T) => void) => setState(produce(update))] as const;
     };
@@ -27,8 +30,7 @@ describe('terminal plugin', () => {
       },
       ui: {
         slot: (input: { append: string; render: () => unknown }) => {
-          // The Provider section draws its header; the Subagents one takes a session.
-          slots.push(input.render.length === 0 ? 'provider' : 'subagents');
+          slots.push(lastKey);
           expect(input.append).toBe('sidebar.content');
           return () => void (unregistered += 1);
         },
@@ -37,10 +39,11 @@ describe('terminal plugin', () => {
 
     expect(plugin.id).toBe('dotfiles.extras.tui');
     const cleanup = plugin.setup!(context as never) as () => void;
-    expect(slots).toEqual(['provider', 'subagents']);
-    expect(frames.size).toBe(1);
+    expect(slots).toEqual(['quota-view', 'prompts', 'subagents']);
+    // The prompt rail and the message times each follow the transcript.
+    expect(frames.size).toBe(2);
     cleanup();
-    expect(unregistered).toBe(2);
+    expect(unregistered).toBe(3);
     expect(frames.size).toBe(0);
   });
 });
