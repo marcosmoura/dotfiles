@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import type { JSX } from 'solid-js';
 
@@ -90,11 +90,7 @@ function makeHost(
     },
   };
 
-  const cleanup = registerQuotaSidebar(
-    context as never,
-    () => ({ name: 'go', color: '#ff8800' }),
-    options.spend ?? (async () => undefined),
-  );
+  const cleanup = registerQuotaSidebar(context as never, options.spend ?? (async () => undefined));
   cleanups.push(cleanup);
 
   return {
@@ -122,6 +118,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) {
     cleanup();
   }
+  setSystemTime();
 });
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -144,12 +141,13 @@ describe('quota sidebar rendering', () => {
   test('without a selected model, says so', async () => {
     const host = makeHost();
     const { frame } = await frameOf(host);
-    expect(frame).toEqual(['▼ Profile: go', 'Model Provider: none', 'no model selected']);
+    expect(frame).toEqual(['▼ Provider', 'none', 'no model selected']);
     expect(host.calls).toEqual([]);
   });
 
-  test('shows the meters and the next reset of the selected provider', async () => {
-    const resetsAt = Date.now() + 2 * 3_600_000 + 30_000;
+  test('shows the provider, the meters and when the next reset is', async () => {
+    const resetsAt = new Date(2026, 11, 12, 10, 0).getTime();
+    setSystemTime(new Date(2026, 11, 12, 8, 0));
     const host = makeHost({
       model: ANTHROPIC,
       quota: async () => ({
@@ -157,42 +155,48 @@ describe('quota sidebar rendering', () => {
         meters: [
           { label: '5h', percent: 20, resetsAt },
           { label: '7d', percent: 85 },
+          { label: 'Fable', percent: 30 },
         ],
       }),
     });
     const { frame } = await frameOf(host);
-    expect(frame[0]).toBe('▼ Profile: go');
-    expect(frame[1]).toBe('Model Provider: Anthropic');
-    expect(frame[2]).toBe('● 5h 20% · 7d 85%');
-    expect(frame[3]).toMatch(/^resets in 2h/);
+    expect(frame).toEqual([
+      '▼ Provider',
+      'Anthropic',
+      '5h 20% · 7d 85% · Fable 30%',
+      'resets Dec 12 at 10am',
+    ]);
     expect(host.calls).toEqual(['anthropic']);
   });
 
   test('an unknown provider shows its ID', async () => {
     const host = makeHost({ model: { providerID: 'custom', modelID: 'x' } });
     const { frame } = await frameOf(host);
-    expect(frame[1]).toBe('Model Provider: custom');
+    expect(frame.slice(0, 2)).toEqual(['▼ Provider', 'custom']);
   });
 
-  test('colors the leading dot after the most constrained meter', async () => {
-    const color = async (percents: number[]) => {
-      const host = makeHost({
-        model: ANTHROPIC,
-        quota: async () => ({
-          status: 'ok',
-          meters: percents.map((percent, index) => ({ label: `m${index}`, percent })),
-        }),
-      });
-      const { setup } = await frameOf(host);
-      const dot = setup
-        .captureSpans()
-        .lines.flatMap((line) => line.spans)
-        .find((span) => span.text.startsWith('●'));
-      return dot?.fg.toInts().slice(0, 3);
-    };
-    expect(await color([10, 20])).toEqual([0, 255, 0]);
-    expect(await color([10, 80])).toEqual([255, 255, 0]);
-    expect(await color([80, 100])).toEqual([255, 0, 0]);
+  test('colors each meter by how much of it is used', async () => {
+    const host = makeHost({
+      model: ANTHROPIC,
+      quota: async () => ({
+        status: 'ok',
+        meters: [
+          { label: 'a', percent: 10 },
+          { label: 'b', percent: 80 },
+          { label: 'c', percent: 100 },
+        ],
+      }),
+    });
+    const { setup } = await frameOf(host);
+    const spans = setup.captureSpans().lines.flatMap((line) => line.spans);
+    const color = (text: string) =>
+      spans
+        .find((span) => span.text.trim() === text)
+        ?.fg.toInts()
+        .slice(0, 3);
+    expect(color('a 10%')).toEqual([0, 255, 0]);
+    expect(color('b 80%')).toEqual([255, 255, 0]);
+    expect(color('c 100%')).toEqual([255, 0, 0]);
   });
 
   test('states the reason when there are no meters', async () => {
@@ -221,7 +225,7 @@ describe('quota sidebar rendering', () => {
       spend: async () => 12.345,
     });
     expect((await frameOf(withMeters)).frame.slice(2)).toEqual([
-      '● req 2%',
+      'req 2%',
       '$12.35 spent this month',
     ]);
 
@@ -273,16 +277,16 @@ describe('quota sidebar rendering', () => {
     host.select({ providerID: 'openai', modelID: 'gpt' });
     await flush();
     await setup.renderOnce();
-    expect(lines(setup.captureCharFrame())[1]).toBe('Model Provider: openai');
+    expect(lines(setup.captureCharFrame()).slice(0, 2)).toEqual(['▼ Provider', 'openai']);
     expect(host.calls).toEqual(['anthropic', 'openai']);
   });
 
-  test('clicking the header hides the provider line', async () => {
+  test('clicking the header collapses the section to its header', async () => {
     const host = makeHost({ model: ANTHROPIC });
     const { setup } = await frameOf(host);
     await setup.mockMouse.click(2, 0);
     await setup.renderOnce();
-    expect(lines(setup.captureCharFrame())).toEqual(['▶ Profile: go', 'n/a']);
+    expect(lines(setup.captureCharFrame())).toEqual(['▶ Provider']);
   });
 });
 
@@ -294,7 +298,7 @@ describe('quota sidebar cache', () => {
       model: ANTHROPIC,
       cached: { anthropic: { quota: ok, fetchedAt: Date.now() } },
     });
-    expect((await frameOf(fresh)).frame[2]).toBe('● 7d 5%');
+    expect((await frameOf(fresh)).frame[2]).toBe('7d 5%');
     expect(fresh.calls).toEqual([]);
 
     const failed = makeHost({
@@ -302,7 +306,7 @@ describe('quota sidebar cache', () => {
       cached: { anthropic: { quota: { status: 'error', message: 'x' }, fetchedAt: Date.now() } },
       quota: async () => ok,
     });
-    expect((await frameOf(failed)).frame[2]).toBe('● 7d 5%');
+    expect((await frameOf(failed)).frame[2]).toBe('7d 5%');
     expect(failed.calls).toEqual(['anthropic']);
   });
 
@@ -312,7 +316,7 @@ describe('quota sidebar cache', () => {
       cached: { anthropic: { quota: ok, fetchedAt: Date.now() - 60_000 } },
       quota: async () => ({ status: 'ok', meters: [{ label: '7d', percent: 9 }] }),
     });
-    expect((await frameOf(host)).frame[2]).toBe('● 7d 9%');
+    expect((await frameOf(host)).frame[2]).toBe('7d 9%');
     expect(host.calls).toEqual(['anthropic']);
   });
 

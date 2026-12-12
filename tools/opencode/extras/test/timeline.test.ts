@@ -7,12 +7,13 @@ import {
   endOf,
   fmtClock,
   fmtTokens,
+  arrange,
   lanes,
   prettyModel,
   shorten,
   statusOf,
-  tally,
   treeOrder,
+  type Status,
 } from '../src/timeline.js';
 
 const session = (extra: object = {}) => ({ time: { created: 0, updated: 50 }, ...extra });
@@ -46,16 +47,30 @@ test('endOf prefers the idle time', () => {
   expect(endOf(session(), 'running')).toBeNull();
 });
 
-test('tally', () =>
-  expect(
-    tally([
-      { status: 'running' },
-      { status: 'done' },
-      { status: 'done' },
-      { status: 'failed' },
-      { status: 'stopped' },
-    ]),
-  ).toEqual({ run: 1, done: 2, err: 1, stopped: 1 }));
+test('arrange lists running groups by start time, then the rest newest first', () => {
+  const row = (id: string, depth: number, status: Status, start: number) => ({
+    id,
+    depth,
+    status,
+    start,
+  });
+  const { running, rest } = arrange([
+    row('a', 0, 'done', 0),
+    row('a1', 1, 'running', 5),
+    row('b', 0, 'failed', 10),
+    row('c', 0, 'running', 2),
+    row('c1', 1, 'done', 3),
+    row('d', 0, 'stopped', 30),
+  ]);
+  const ids = (groups: { id: string }[][]) => groups.map((group) => group.map((r) => r.id));
+  // a counts as running through a1, and started before c.
+  expect(ids(running)).toEqual([
+    ['a', 'a1'],
+    ['c', 'c1'],
+  ]);
+  expect(ids(rest)).toEqual([['d'], ['b']]);
+  expect(arrange([])).toEqual({ running: [], rest: [] });
+});
 
 test('axisEnd', () => {
   expect(axisEnd([])).toBe(0);

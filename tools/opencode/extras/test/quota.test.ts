@@ -6,7 +6,7 @@ import {
   expireMeters,
   fetchAnthropicMonthSpend,
   fetchAnthropicUsage,
-  formatDuration,
+  formatResetAt,
   formatSpend,
   fetchGoUsage,
   formatMeter,
@@ -82,11 +82,59 @@ describe('Anthropic cost report', () => {
 });
 
 describe('Anthropic usage', () => {
-  test('reads the five-hour and seven-day windows', () => {
+  test('reads the windows the account has from its limits list', () => {
+    // The shape Anthropic answered with on 2026-12-12, cut to what is read.
+    const meters = parseAnthropicUsage({
+      five_hour: { utilization: 24, resets_at: '2026-12-12T06:20:00.408159+00:00' },
+      seven_day: { utilization: 71, resets_at: '2026-12-12T09:00:00.408176+00:00' },
+      seven_day_opus: null,
+      limits: [
+        {
+          kind: 'session',
+          percent: 24,
+          resets_at: '2026-12-12T06:20:00.408159+00:00',
+          scope: null,
+        },
+        {
+          kind: 'weekly_all',
+          percent: 71,
+          resets_at: '2026-12-12T09:00:00.408176+00:00',
+          scope: null,
+        },
+        {
+          kind: 'weekly_scoped',
+          percent: 30,
+          resets_at: '2026-12-12T09:00:00.408317+00:00',
+          scope: { model: { id: null, display_name: 'Fable' }, surface: null },
+        },
+        {
+          kind: 'weekly_scoped',
+          percent: 100,
+          scope: { model: { display_name: 'Claude Sonnet' } },
+        },
+        { kind: 'something_new', percent: 5 },
+      ],
+    });
+    expect(meters).toEqual([
+      { label: '5h', percent: 24, resetsAt: Date.parse('2026-12-12T06:20:00.408159+00:00') },
+      { label: '7d', percent: 71, resetsAt: Date.parse('2026-12-12T09:00:00.408176+00:00') },
+      { label: 'Fable', percent: 30, resetsAt: Date.parse('2026-12-12T09:00:00.408317+00:00') },
+      { label: 'Sonnet', percent: 100, limited: true },
+    ]);
+  });
+
+  test('the limits list wins over the Ultra flag', () => {
+    expect(
+      parseAnthropicUsage({ limits: [{ kind: 'session', percent: 3 }] }, { fiveHour: false }),
+    ).toEqual([{ label: '5h', percent: 3 }]);
+  });
+
+  test('without a usable limits list, reads the five-hour and seven-day windows', () => {
     const meters = parseAnthropicUsage({
       five_hour: { utilization: 23.4, resets_at: '2026-11-28T15:00:00Z' },
       seven_day: { utilization: 100, resets_at: '2026-12-01T00:00:00Z' },
       seven_day_opus: null,
+      limits: [null, 3, { kind: 'weekly_scoped', percent: 4 }, { kind: 'session', percent: '12' }],
     });
     expect(meters).toEqual([
       { label: '5h', percent: 23.4, resetsAt: Date.parse('2026-11-28T15:00:00Z') },
@@ -97,6 +145,7 @@ describe('Anthropic usage', () => {
         limited: true,
       },
     ]);
+    expect(parseAnthropicUsage({ limits: 'none' })).toEqual([]);
   });
 
   test('a null window is unused, a missing one is skipped, a non-object body is rejected', () => {
@@ -126,10 +175,10 @@ describe('Anthropic usage', () => {
       token: 'a',
       ultra: false,
     });
-    // Max 20x is Ultra.
+    // Max 20x is still Max.
     expect(login({ subscriptionType: 'max', rateLimitTier: 'default_claude_max_20x' })).toEqual({
       token: 'a',
-      ultra: true,
+      ultra: false,
     });
     expect(login({ subscriptionType: 'pro' })).toEqual({ token: 'a', ultra: false });
     expect(login({ subscriptionType: 'ultra' })).toEqual({ token: 'a', ultra: true });
@@ -247,11 +296,13 @@ describe('OpenCode usage limits', () => {
 });
 
 describe('formatting', () => {
-  test('durations', () => {
-    expect(formatDuration(5 * 60_000)).toBe('5m');
-    expect(formatDuration(90 * 60_000)).toBe('1h 30m');
-    expect(formatDuration(26 * 3_600_000)).toBe('1d 2h');
-    expect(formatDuration(-1)).toBe('0m');
+  test('reset times, in local time', () => {
+    expect(formatResetAt(new Date(2026, 11, 12, 10, 0).getTime())).toBe('Dec 12 at 10am');
+    expect(formatResetAt(new Date(2026, 0, 3, 15, 5).getTime())).toBe('Jan 3 at 3:05pm');
+    expect(formatResetAt(new Date(2026, 5, 1, 0, 30).getTime())).toBe('Jun 1 at 12:30am');
+    expect(formatResetAt(new Date(2026, 5, 1, 12, 0).getTime())).toBe('Jun 1 at 12pm');
+    // 9:59:59.6 is 10am.
+    expect(formatResetAt(new Date(2026, 11, 12, 9, 59, 59, 600).getTime())).toBe('Dec 12 at 10am');
   });
 
   test('meters', () => {
@@ -268,7 +319,7 @@ describe('formatting', () => {
         ],
         0,
       ),
-    ).toBe('1h');
+    ).toBe(3_600_000);
     expect(
       nextReset(
         [
@@ -277,14 +328,14 @@ describe('formatting', () => {
         ],
         0,
       ),
-    ).toBe('1h 30m');
+    ).toBe(90 * 60_000);
     expect(nextReset([{ label: '5h', percent: 0 }], 0)).toBeUndefined();
     expect(nextReset([{ label: '5h', percent: 10, resetsAt: 5 }], 10)).toBeUndefined();
   });
 
   test('severity thresholds', () => {
-    expect(severity({ label: '', percent: 79 })).toBe('normal');
-    expect(severity({ label: '', percent: 80 })).toBe('warning');
+    expect(severity({ label: '', percent: 69 })).toBe('normal');
+    expect(severity({ label: '', percent: 70 })).toBe('warning');
     expect(severity({ label: '', percent: 50, limited: true })).toBe('error');
   });
 });

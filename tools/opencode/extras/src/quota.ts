@@ -39,12 +39,20 @@ export const ANTHROPIC_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 export const CLAUDE_CODE_USER_AGENT = 'claude-code/2.1.0';
 
 /**
- * `GET /api/oauth/usage`: `{ five_hour: { utilization, resets_at }, seven_day: ... }`.
- * Ultra has no five-hour window, so `fiveHour: false` leaves it out.
+ * `GET /api/oauth/usage`. Its `limits` list names exactly the windows the
+ * account has: `{ kind, percent, resets_at, scope }`, where `session` is the
+ * five-hour window, `weekly_all` the seven-day one, and `weekly_scoped` a
+ * seven-day one for the model in `scope.model.display_name`. A reply without
+ * it falls back to `{ five_hour: { utilization, resets_at }, seven_day: ... }`,
+ * where `fiveHour: false` (Ultra) leaves out the five-hour window.
  */
 export function parseAnthropicUsage(body: unknown, { fiveHour = true } = {}): Meter[] {
   if (!isObject(body)) {
     throw new Error('unexpected usage response');
+  }
+  const listed = Array.isArray(body.limits) ? body.limits.flatMap(limitMeter) : [];
+  if (listed.length > 0) {
+    return listed;
   }
   const windows: Array<[string, string]> = [
     ...(fiveHour ? [['five_hour', '5h'] as [string, string]] : []),
@@ -77,15 +85,46 @@ export function parseAnthropicUsage(body: unknown, { fiveHour = true } = {}): Me
   return meters;
 }
 
+/** One entry of the usage reply's `limits` as a meter (`5h`, `7d`, `Fable`), or none for a kind it does not know. */
+function limitMeter(limit: unknown): Meter[] {
+  if (!isObject(limit)) {
+    return [];
+  }
+  const percent = num(limit.percent);
+  if (percent === undefined) {
+    return [];
+  }
+  let label: string;
+  if (limit.kind === 'session') {
+    label = '5h';
+  } else if (limit.kind === 'weekly_all') {
+    label = '7d';
+  } else if (limit.kind === 'weekly_scoped') {
+    const model = isObject(limit.scope) && isObject(limit.scope.model) ? limit.scope.model : {};
+    const name = typeof model.display_name === 'string' ? model.display_name.trim() : '';
+    if (!name) {
+      return [];
+    }
+    label = name.replace(/^Claude /, '');
+  } else {
+    return [];
+  }
+  const resetsAt = typeof limit.resets_at === 'string' ? Date.parse(limit.resets_at) : Number.NaN;
+  return [
+    {
+      label,
+      percent,
+      ...(Number.isFinite(resetsAt) ? { resetsAt } : {}),
+      ...(percent >= 100 ? { limited: true } : {}),
+    },
+  ];
+}
+
 export interface ClaudeCodeLogin {
   token: string;
   /** Ultra has no five-hour window. */
   ultra: boolean;
 }
-
-/** `default_claude_max_20x` -> `20x`. */
-const tierMultiplier = (tier: unknown): string | undefined =>
-  typeof tier === 'string' ? /_(\d+x)$/.exec(tier)?.[1] : undefined;
 
 /** The access token Claude Code keeps in its credentials JSON, and whether it is Ultra. */
 export function claudeCodeLogin(raw: string): ClaudeCodeLogin | undefined {
@@ -99,12 +138,9 @@ export function claudeCodeLogin(raw: string): ClaudeCodeLogin | undefined {
       return undefined;
     }
     const type = typeof subscriptionType === 'string' ? subscriptionType.toLowerCase() : '';
-    const multiplier = tierMultiplier(rateLimitTier);
-    // Max 20x is the Ultra plan; Claude Code records it as `max` on a 20x tier.
+    // Max is Max at every tier (5x, 20x); only an Ultra subscription is Ultra.
     const ultra =
-      type === 'ultra' ||
-      (type === 'max' && multiplier === '20x') ||
-      (typeof rateLimitTier === 'string' && /ultra/i.test(rateLimitTier));
+      type === 'ultra' || (typeof rateLimitTier === 'string' && /ultra/i.test(rateLimitTier));
     return { token: accessToken, ultra };
   } catch {
     return undefined;
@@ -342,17 +378,15 @@ export async function fetchGoUsage(key: string, fetcher: Fetch): Promise<Meter[]
 
 // --- Formatting ---
 
-export function formatDuration(ms: number): string {
-  const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 60) {
-    return `${minutes}m`;
-  }
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
-  }
-  const days = Math.floor(hours / 24);
-  return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** A moment in local time, to the nearest minute: `Dec 12 at 10am`, `Dec 12 at 3:30pm`. */
+export function formatResetAt(ms: number): string {
+  const date = new Date(Math.round(ms / 60_000) * 60_000);
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  const clock = `${hours % 12 || 12}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`;
+  return `${MONTHS[date.getMonth()]} ${date.getDate()} at ${clock}${hours < 12 ? 'am' : 'pm'}`;
 }
 
 /** `$12.34`. */
@@ -366,10 +400,10 @@ export function formatMeter(item: Meter): string {
 }
 
 /**
- * How long until the most constrained window resets, e.g. `2d 4h`: an
+ * When the most constrained window resets, in epoch milliseconds: an
  * exhausted window first, else the most used one that reports a reset.
  */
-export function nextReset(meters: Meter[], now: number): string | undefined {
+export function nextReset(meters: Meter[], now: number): number | undefined {
   const candidates = meters.filter((item) => item.resetsAt !== undefined && item.resetsAt > now);
   const pick = candidates.reduce<Meter | undefined>((best, item) => {
     if (!best) {
@@ -380,7 +414,7 @@ export function nextReset(meters: Meter[], now: number): string | undefined {
     }
     return item.percent > best.percent ? item : best;
   }, undefined);
-  return pick ? formatDuration(pick.resetsAt! - now) : undefined;
+  return pick?.resetsAt;
 }
 
 export type Severity = 'normal' | 'warning' | 'error';
@@ -389,7 +423,7 @@ export function severity(item: Meter): Severity {
   if (item.limited || item.percent >= 100) {
     return 'error';
   }
-  if (item.percent >= 80) {
+  if (item.percent >= 70) {
     return 'warning';
   }
   return 'normal';

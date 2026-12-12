@@ -13,11 +13,8 @@ mkdir -p "$HOME/.local/bin"
 ln -sfn "$ROOT/tools/figcraft/bin/figkit" "$HOME/.local/bin/figkit"
 info "linked ~/.local/bin/figkit"
 
-step "OpenCode model-profiles plugin"
-(cd "$ROOT/tools/opencode/model-profiles" && pnpm install --frozen-lockfile)
-
-step "OpenCode subagents plugin"
-(cd "$ROOT/tools/opencode/subagents" && pnpm install --frozen-lockfile)
+step "OpenCode extras plugin"
+(cd "$ROOT/tools/opencode/extras" && pnpm install --frozen-lockfile)
 
 step "OpenCode Antigravity bridge plugin"
 (cd "$ROOT/tools/opencode/agy" && pnpm install --frozen-lockfile)

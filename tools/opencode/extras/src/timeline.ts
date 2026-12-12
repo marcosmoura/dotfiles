@@ -51,12 +51,29 @@ export const statusOf = (session: SessionLike, running: boolean): Status => {
 export const endOf = (session: SessionLike, status: Status): number | null =>
   status === 'running' ? null : (session.time.idle ?? session.time.updated);
 
-export const tally = (list: readonly { status: Status }[]) => ({
-  run: list.filter((a) => a.status === 'running').length,
-  done: list.filter((a) => a.status === 'done').length,
-  err: list.filter((a) => a.status === 'failed').length,
-  stopped: list.filter((a) => a.status === 'stopped').length,
-});
+/**
+ * Rows in tree order (see treeOrder) split for listing. A group is one subagent the root spawned
+ * with the ones it spawned after it. Groups with a running member come first, by when their first
+ * row started; the rest follow newest first.
+ */
+export const arrange = <T extends { depth: number; status: Status; start: number }>(
+  rows: readonly T[],
+) => {
+  const groups: T[][] = [];
+  for (const row of rows) {
+    const last = groups.at(-1);
+    if (row.depth === 0 || !last) {
+      groups.push([row]);
+    } else {
+      last.push(row);
+    }
+  }
+  const runs = (group: T[]) => group.some((row) => row.status === 'running');
+  return {
+    running: groups.filter(runs).sort((a, b) => a[0]!.start - b[0]!.start),
+    rest: groups.filter((group) => !runs(group)).reverse(),
+  };
+};
 
 /** Where a timeline at rest ends: the latest end, or the latest start of one that has none. */
 export const axisEnd = (list: readonly Span[]) => Math.max(0, ...list.map((a) => a.end ?? a.start));

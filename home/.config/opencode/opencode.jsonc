@@ -158,8 +158,7 @@
     // First, so it reads each prompt before Magic Context rewrites messages.
     "~/Projects/dotfiles/tools/opencode/agy",
     "@cortexkit/opencode-magic-context",
-    "~/Projects/dotfiles/tools/opencode/model-profiles",
-    "~/Projects/dotfiles/tools/opencode/subagents",
+    "~/Projects/dotfiles/tools/opencode/extras",
   ],
 
   "lsp": true,

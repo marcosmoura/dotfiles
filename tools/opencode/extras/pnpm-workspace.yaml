@@ -5,5 +5,8 @@ allowBuilds:
 # Written by `pnpm audit --fix`. Drop an entry once `pnpm audit` is clean
 # without it.
 overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   glob@>=9.0.0 <=14.0.1: ^14.0.2
+  minimatch@11.0.9: ^11.0.10
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  tar@<8.0.2: ^8.0.2

@@ -16,7 +16,7 @@ import {
   type Meter,
   type Quota,
 } from './quota.js';
-import { ModelProfilesRpc } from './rpc.js';
+import { ExtrasRpc } from './rpc.js';
 
 type Credential =
   | { type: 'oauth'; access: string; expires?: number; refresh?: string }
@@ -120,12 +120,7 @@ export async function cachedClaudeAgentQuota(deps: ClaudeUsageCacheDeps): Promis
   return quota;
 }
 
-const CLAUDE_USAGE_CACHE = join(
-  homedir(),
-  '.cache',
-  'opencode-model-profiles',
-  'claude-agent-usage.json',
-);
+const CLAUDE_USAGE_CACHE = join(homedir(), '.cache', 'opencode-extras', 'claude-agent-usage.json');
 
 /** The file-backed cache the TUI uses. */
 export const claudeUsageCacheDeps: ClaudeUsageCacheDeps = {
@@ -239,7 +234,7 @@ export const readClaudeCodeKeychain = (): Promise<string | undefined> =>
   });
 
 export const serverPlugin: Plugin.Plugin = {
-  id: 'opencode.model-profiles',
+  id: 'dotfiles.extras',
   async setup(context) {
     const rateLimits = new Map<string, Meter[]>();
     const responses = await context.session.hook(
@@ -273,7 +268,7 @@ export const serverPlugin: Plugin.Plugin = {
       fetch: (url, init) => fetch(url, init),
     };
 
-    const registration = await context.rpc.register(ModelProfilesRpc, {
+    const registration = await context.rpc.register(ExtrasRpc, {
       quota: async (input) => {
         const { providerID } = input as { providerID: string };
         return lookupQuota(providerID, deps);

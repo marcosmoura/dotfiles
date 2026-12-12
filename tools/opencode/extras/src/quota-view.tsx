@@ -3,6 +3,7 @@ import { createEffect, Index, Show } from 'solid-js';
 
 import {
   formatMeter,
+  formatResetAt,
   formatSpend,
   nextReset,
   openCodeQuota,
@@ -11,7 +12,7 @@ import {
   type OpenCodeLimits,
   type Quota,
 } from './quota.js';
-import { ModelProfilesRpc } from './rpc.js';
+import { ExtrasRpc } from './rpc.js';
 import { anthropicMonthSpend, cachedClaudeAgentQuota, claudeUsageCacheDeps } from './server.js';
 
 interface Entry {
@@ -25,13 +26,12 @@ const TTL = 60_000;
 const MIN_GAP = 15_000;
 
 /**
- * Sidebar line with the quota of the provider behind the prompt's selected
- * model. The prompt follows the selected agent, so switching from `build` to
- * `plan` shows the provider of `plan`'s model.
+ * Sidebar section with the provider behind the prompt's selected model and the
+ * provider's quota. The prompt follows the selected agent, so switching from
+ * `build` to `plan` shows the provider of `plan`'s model.
  */
 export function registerQuotaSidebar(
   context: Plugin.Context,
-  profile: () => { name: string; color?: string },
   monthSpend: () => Promise<number | undefined> = anthropicMonthSpend,
 ): () => void {
   // In-memory cache: survives hot reloads, shared by every render.
@@ -88,7 +88,7 @@ export function registerQuotaSidebar(
 
   const serverQuota = async (providerID: string): Promise<Quota> => {
     try {
-      return (await context.client.rpc(ModelProfilesRpc).quota({ providerID })) as Quota;
+      return (await context.client.rpc(ExtrasRpc).quota({ providerID })) as Quota;
     } catch (error) {
       // The background service loads a plugin's server half once per process
       // and does not pick up changes until `opencode service restart`.
@@ -178,17 +178,6 @@ export function registerQuotaSidebar(
         }
         return 'n/a';
       };
-      // The leading dot takes the color of the most constrained meter.
-      const worst = () => {
-        const levels = meters().map(severity);
-        if (levels.includes('error')) {
-          return tones.error;
-        }
-        if (levels.includes('warning')) {
-          return tones.warning;
-        }
-        return tones.normal;
-      };
       const provider = () => {
         const providerID = currentProvider();
         return providerID ? providerName(providerID) : 'none';
@@ -198,7 +187,6 @@ export function registerQuotaSidebar(
         return value?.status === 'ok' ? value.monthSpend : undefined;
       };
       const reset = () => nextReset(meters(), Date.now());
-      const dot = () => <span style={{ fg: theme.text.faint }}>{' · '}</span>;
       const toggle = () => void updateView((draft) => void (draft.open = !draft.open));
 
       return (
@@ -206,47 +194,48 @@ export function registerQuotaSidebar(
           {/* Drawn like the host's own sidebar headers (Todo, MCP). */}
           <box flexDirection="row" gap={1} onMouseDown={toggle}>
             <text fg={theme.text.base}>{view.open ? '▼' : '▶'}</text>
-            <text fg={theme.text.base} wrapMode="none" truncate>
-              <b>
-                Profile:{' '}
-                <span style={{ fg: profile().color ?? theme.text.base }}>{profile().name}</span>
-              </b>
+            <text fg={theme.text.base}>
+              <b>Provider</b>
             </text>
           </box>
+          {/* Collapsed, the section is its header alone, like the host's own. */}
           <Show when={view.open}>
             <text fg={theme.text.base} wrapMode="none" truncate>
-              Model Provider: {provider()}
+              {provider()}
             </text>
-          </Show>
-          <Show
-            when={meters().length > 0}
-            fallback={
-              <Show when={spend() === undefined}>
-                <text fg={theme.text.muted}>{status()}</text>
-              </Show>
-            }
-          >
-            <text wrapMode="none">
-              <span style={{ fg: worst() }}>{'● '}</span>
-              <Index each={meters()}>
-                {(item, index) => (
-                  <>
-                    <Show when={index > 0}>{dot()}</Show>
-                    <span style={{ fg: tones[severity(item())] }}>{formatMeter(item())}</span>
-                  </>
+            <Show
+              when={meters().length > 0}
+              fallback={
+                <Show when={spend() === undefined}>
+                  <text fg={theme.text.muted}>{status()}</text>
+                </Show>
+              }
+            >
+              <text wrapMode="none">
+                <Index each={meters()}>
+                  {(item, index) => (
+                    <>
+                      <Show when={index > 0}>
+                        <span style={{ fg: theme.text.faint }}>{' · '}</span>
+                      </Show>
+                      <span style={{ fg: tones[severity(item())] }}>{formatMeter(item())}</span>
+                    </>
+                  )}
+                </Index>
+              </text>
+              <Show when={reset()}>
+                {(at) => (
+                  <text fg={theme.text.muted} wrapMode="none" truncate>
+                    {`resets ${formatResetAt(at())}`}
+                  </text>
                 )}
-              </Index>
-            </text>
-            <Show when={reset()}>
-              <text fg={theme.text.muted} wrapMode="none" truncate>
-                {`resets in ${reset()}`}
+              </Show>
+            </Show>
+            <Show when={spend() !== undefined}>
+              <text fg={theme.text.base} wrapMode="none" truncate>
+                {`${formatSpend(spend() ?? 0)} spent this month`}
               </text>
             </Show>
-          </Show>
-          <Show when={spend() !== undefined}>
-            <text fg={theme.text.base} wrapMode="none" truncate>
-              {`${formatSpend(spend() ?? 0)} spent this month`}
-            </text>
           </Show>
         </box>
       );

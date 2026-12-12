@@ -1,5 +1,5 @@
 {
-  "name": "opencode-subagents",
+  "name": "opencode-extras",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.4.2",
+    "@opencode/plugin": "2.5.0",
     "@opentui/core": "0.9.9",
     "@opentui/solid": "0.9.9",
     "@types/bun": "1.4.5",

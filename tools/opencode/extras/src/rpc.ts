@@ -16,8 +16,8 @@ const meter = {
  * Server-side quota lookup. Credentials stay in the server process; the TUI
  * only ever receives the normalized meters.
  */
-export const ModelProfilesRpc = Rpc.define({
-  id: 'model-profiles',
+export const ExtrasRpc = Rpc.define({
+  id: 'dotfiles-extras',
   methods: {
     quota: {
       input: {
