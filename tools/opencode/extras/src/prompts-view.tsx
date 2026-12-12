@@ -1,20 +1,26 @@
 // A sidebar section with a rail of the session's prompts, as prompt-rail draws one for Claude Code:
-// a thick tick marks the prompt being read, a click on one scrolls the transcript to it. Opened, the
-// rail is a window of the prompts around the one being read; closed, it is that one alone.
+// a thick tick marks the prompt being read, a click on one scrolls the transcript to it, and the
+// prompts waiting for the running turn follow the sent ones. Opened, the rail is a window of the
+// prompts around the one being read; closed, it is that one alone.
 import type { Plugin } from '@opencode/plugin/tui';
 import { usePlugin } from '@opencode/plugin/tui';
-import { createMemo, createSignal, Index, Show } from 'solid-js';
+import { createMemo, createRoot, createSignal, For, Show, type Accessor } from 'solid-js';
 
 import {
   directionOf,
   isAtTop,
   promptsOf,
+  queuedOf,
   readingOf,
   scrollToTop,
+  shownMessages,
   transcriptOf,
   windowOf,
   type Node,
+  type PendingItem,
+  type Prompt,
   type PromptMessage,
+  type Queued,
   type Transcript,
 } from './prompts.js';
 import { shorten } from './timeline.js';
@@ -25,9 +31,21 @@ const MAX_PROMPTS = 8;
 const MAX_STEPS = 600;
 /** Frames without change after which the host's last step counts as done. */
 const STILL_FRAMES = 3;
+/** Frames after a jump in which the view may still settle without unpinning its prompt. */
+const PIN_FRAMES = 3;
+/** The tick and the space after it. */
+const TICK_W = 2;
+
+/** What the rail shows of a session. */
+interface RailData {
+  messages: PromptMessage[];
+  prompts: Prompt[];
+  queued: Queued[];
+}
 
 interface Jump {
   id: string;
+  sessionID: string;
   steps: number;
   /** The view and the rows mounted, to tell when they stop changing. */
   mark: string;
@@ -35,15 +53,13 @@ interface Jump {
   asked: number;
   /** The view when the host was last asked for a step, to tell a step that moved nothing. */
   askedAt: string;
-  /** Whether the view followed the newest row when the jump started. */
-  sticky: boolean | undefined;
 }
 
-/** The tick and the space after it. */
-const TICK_W = 2;
-
 interface Rail {
+  data: (sessionID: string) => RailData;
   reading: () => string | undefined;
+  /** Whether the rail stopped following the transcript: its prompts can no longer be gone to. */
+  stopped: () => boolean;
   jump: (id: string) => void;
 }
 
@@ -55,21 +71,28 @@ function Prompts(props: {
 }) {
   const context = usePlugin();
   const theme = context.theme;
-  const prompts = createMemo(() =>
-    promptsOf(context.data.session.message.list(props.sessionID) as PromptMessage[]),
-  );
-  const readAt = () => prompts().findIndex((p) => p.id === props.rail.reading());
+  const data = () => props.rail.data(props.sessionID);
+  const prompts = () => data().prompts;
+  const byID = createMemo(() => new Map(prompts().map((p) => [p.id, p])));
   const range = createMemo((): [number, number] => {
-    const at = readAt();
-    return props.open()
-      ? windowOf(prompts().length, Math.max(0, at), MAX_PROMPTS)
-      : [Math.max(0, at), at + 1];
+    const all = prompts();
+    const read = all.findIndex((p) => p.id === props.rail.reading());
+    // Nothing read yet (or the rail stopped following the transcript): the newest prompt.
+    const at = read >= 0 ? read : all.length - 1;
+    return props.open() ? windowOf(all.length, Math.max(0, at), MAX_PROMPTS) : [at, at + 1];
   });
-  const shown = createMemo(() => prompts().slice(...range()));
+  // By ID, so a row keeps its prompt (and its hover) while the window moves.
+  const shown = createMemo(() =>
+    prompts()
+      .slice(...range())
+      .map((p) => p.id),
+  );
   const earlier = () => (props.open() ? range()[0] : 0);
   const later = () => (props.open() ? prompts().length - range()[1] : 0);
+  const queued = () => data().queued;
 
   const [width, setWidth] = createSignal(0);
+  const fit = (text: string) => shorten(text, Math.max(4, width() - TICK_W));
 
   return (
     <box
@@ -86,39 +109,51 @@ function Prompts(props: {
         <text fg={theme.text.base}>
           <b>Prompts</b>
           <span style={{ fg: theme.text.muted }}>{` ${prompts().length}`}</span>
+          <Show when={queued().length > 0}>
+            <span style={{ fg: theme.text.muted }}>{` · ${queued().length} queued`}</span>
+          </Show>
         </text>
       </box>
-      <Show when={props.open() && prompts().length === 0}>
+      <Show when={props.open() && prompts().length === 0 && queued().length === 0}>
         <text fg={theme.text.muted}>no prompts yet</text>
       </Show>
       <Show when={earlier() > 0}>
         <text fg={theme.text.muted}>{`+${earlier()} earlier`}</text>
       </Show>
-      <Index each={shown()}>
-        {(prompt) => {
-          const reading = () => prompt().id === props.rail.reading();
-          // Shaded under the pointer, as the host's own pressable rows are.
+      <For each={shown()}>
+        {(id) => {
+          const prompt = () => byID().get(id);
+          const reading = () => id === props.rail.reading();
+          // Shaded under the pointer, as the host's own pressable rows are, while a click works.
           const [hover, setHover] = createSignal(false);
           return (
             <box
-              backgroundColor={hover() ? theme.background.raised.high : undefined}
+              backgroundColor={
+                hover() && !props.rail.stopped() ? theme.background.raised.high : undefined
+              }
               onMouseOver={() => setHover(true)}
               onMouseOut={() => setHover(false)}
-              onMouseUp={() => props.rail.jump(prompt().id)}
+              onMouseUp={() => props.rail.jump(id)}
             >
               <text fg={reading() ? theme.text.base : theme.text.muted} wrapMode="none">
                 {reading() ? (
-                  <b>{`━ ${shorten(prompt().text, Math.max(4, width() - TICK_W))}`}</b>
+                  <b>{`━ ${fit(prompt()?.text ?? '')}`}</b>
                 ) : (
-                  `─ ${shorten(prompt().text, Math.max(4, width() - TICK_W))}`
+                  `─ ${fit(prompt()?.text ?? '')}`
                 )}
               </text>
             </box>
           );
         }}
-      </Index>
+      </For>
       <Show when={later() > 0}>
         <text fg={theme.text.muted}>{`+${later()} later`}</text>
+      </Show>
+      {/* Waiting for the running turn: not in the transcript yet, so nothing to go to. */}
+      <Show when={props.open()}>
+        <For each={queued()}>
+          {(item) => <text fg={theme.text.faint} wrapMode="none">{`◌ ${fit(item.text)}`}</text>}
+        </For>
       </Show>
     </box>
   );
@@ -131,41 +166,91 @@ function Prompts(props: {
 export function registerPromptsSidebar(context: Plugin.Context): () => void {
   const [reading, setReading] = createSignal<string | undefined>();
   let pending: Jump | undefined;
-  let failed = false;
+  // The prompt a jump went to keeps the tick while the view stays where the jump left it, though
+  // a later prompt may show in the top half: it is the one the reader asked for.
+  let pinned: { id: string; sessionID: string; top: number | undefined; grace: number } | undefined;
+  const [failed, setFailed] = createSignal(false);
+
+  // What the rail shows of a session, worked out once per change of its messages or its queue and
+  // shared by the section and the frame hook.
+  // One session at a time, as the sidebar shows one: asking for another drops the last one's.
+  let current: { sessionID: string; memo: Accessor<RailData>; dispose: () => void } | undefined;
+  const data = (sessionID: string): RailData => {
+    if (current?.sessionID !== sessionID) {
+      current?.dispose();
+      current = createRoot((dispose) => ({
+        sessionID,
+        dispose,
+        memo: createMemo((): RailData => {
+          const session = context.data.session.get(sessionID) as
+            | { revert?: { messageID?: string } }
+            | undefined;
+          const items = context.data.session.pending.list(sessionID) as PendingItem[];
+          const messages = shownMessages(
+            context.data.session.message.list(sessionID) as PromptMessage[],
+            session?.revert?.messageID,
+            items,
+          );
+          const prompts = promptsOf(messages);
+          return { messages, prompts, queued: queuedOf(items, prompts) };
+        }),
+      }));
+    }
+    return current.memo();
+  };
+  const disposeData = () => current?.dispose();
 
   const root = () => context.renderer.root as unknown as Node;
+  // The last frame's transcript and what it was read from, so an unchanged frame costs no walk.
+  let last: { key: string; scroll: Transcript['scroll'] } | undefined;
+  const keyOf = (sessionID: string, rail: RailData, scroll: Transcript['scroll']) =>
+    [
+      sessionID,
+      rail.messages.length,
+      rail.messages.at(-1)?.id,
+      scroll.scrollTop,
+      scroll.scrollHeight,
+      scroll.viewport.height,
+      scroll.viewport.y,
+    ].join('|');
 
-  const endJump = (jump: Jump, transcript: Transcript, scroll = false) => {
-    if (scroll) {
-      scrollToTop(transcript, jump.id);
+  // Scrolls a mounted prompt's row to the top. At the bottom the host keeps the view on the newest
+  // row; a scroll that moves leaves that, as the host's own jump does, and the host follows again
+  // once the reader is back at the bottom. One that cannot move leaves it alone, as no scroll
+  // event would tell the host to take it up again.
+  const bringToTop = (transcript: Transcript, id: string) => {
+    const { scroll } = transcript;
+    const row = transcript.rows.find((r) => r.node.id === id);
+    if (!row) {
+      return false;
     }
-    // A jump that left the view at the bottom gives it back to the newest row, as the host does
-    // when the reader scrolls back down.
-    const view = transcript.scroll;
-    const bottom = (view.scrollHeight ?? Number.POSITIVE_INFINITY) - view.viewport.height;
-    if (jump.sticky && view.scrollTop >= bottom - 1) {
-      view.stickyScroll = true;
-    }
-    pending = undefined;
-  };
-
-  // One frame of a jump. It takes the host's own steps to the previous or next prompt, one at a
-  // time, each once the last one has settled: a step mounts every row first, and the host then
-  // knows the prompt the reader is at, as its own keys would leave it. The jump ends at the prompt,
-  // or with a plain scroll to it when a step moves nothing or the host cannot be asked. Every row
-  // then stays mounted until the host trims them again, as after its own keys, and the message
-  // times walk them all on each frame till then.
-  const followJump = (jump: Jump, transcript: Transcript, messages: PromptMessage[]) => {
-    const { scroll, rows } = transcript;
-    jump.steps += 1;
-    if (jump.sticky === undefined) {
-      jump.sticky = scroll.stickyScroll ?? false;
-    }
-    // At the bottom the host keeps the view stuck to the newest row; a jump leaves it, as the
-    // host's own does.
-    if (scroll.stickyScroll) {
+    const end = (scroll.scrollHeight ?? Number.POSITIVE_INFINITY) - scroll.viewport.height;
+    const target = Math.max(0, Math.min(end, scroll.scrollTop + row.node.y - scroll.viewport.y));
+    if (scroll.stickyScroll && Math.abs(target - scroll.scrollTop) >= 1) {
       scroll.stickyScroll = false;
     }
+    return scrollToTop(transcript, id);
+  };
+
+  // Ends a jump; one that got to its prompt (`reached`, or by the last plain scroll) pins it.
+  const endJump = (jump: Jump, transcript: Transcript, how: 'reached' | 'scroll' | 'missed') => {
+    const reached = how === 'reached' || (how === 'scroll' && bringToTop(transcript, jump.id));
+    pending = undefined;
+    if (reached) {
+      pinned = { id: jump.id, sessionID: jump.sessionID, top: undefined, grace: PIN_FRAMES };
+    }
+  };
+
+  // One frame of a jump. A prompt whose row is mounted is scrolled to at once. Otherwise the jump
+  // takes the host's own steps to the previous or next prompt, one at a time, each once the last
+  // one has settled: a step mounts every row first, and the host then knows the prompt the reader
+  // is at, as its own keys would leave it. The jump ends at the prompt, with a plain scroll when a
+  // step moves nothing or the host cannot be asked, or without one when the reader scrolls away
+  // meanwhile. Every row stays mounted until the host trims them again, as after its own keys,
+  // and the message times walk them all on each frame till then.
+  const followJump = (jump: Jump, transcript: Transcript, rail: RailData) => {
+    const { scroll, rows } = transcript;
+    jump.steps += 1;
     const mark = `${scroll.scrollTop}|${rows.length}|${rows[0]?.owner}|${rows.at(-1)?.owner}`;
     jump.still = mark === jump.mark ? jump.still + 1 : 0;
     jump.mark = mark;
@@ -174,14 +259,25 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
       return;
     }
     if (isAtTop(transcript, jump.id)) {
-      endJump(jump, transcript);
+      endJump(jump, transcript, 'reached');
       return;
     }
-    const prompts = promptsOf(messages);
-    const way = directionOf(transcript, messages, prompts, jump.id);
+    // The host's step leaves a prompt at the top; another view means the reader scrolled.
+    if (jump.asked > 0 && mark !== jump.askedAt) {
+      const ids = new Set(rail.prompts.map((p) => p.id));
+      if (!transcript.rows.some((r) => ids.has(r.node.id ?? '') && isAtTop(transcript, r.owner))) {
+        pending = undefined;
+        return;
+      }
+    }
+    if (bringToTop(transcript, jump.id)) {
+      endJump(jump, transcript, 'reached');
+      return;
+    }
+    const way = directionOf(transcript, rail.messages, rail.prompts, jump.id);
     // No way to go, a step that moved nothing (the host is at its last prompt), or too long.
     if (!way || (jump.asked > 0 && mark === jump.askedAt) || jump.steps >= MAX_STEPS) {
-      endJump(jump, transcript, true);
+      endJump(jump, transcript, 'scroll');
       return;
     }
     try {
@@ -190,7 +286,7 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
       );
     } catch {
       // The command is gone or cannot run now: only this jump ends.
-      endJump(jump, transcript, true);
+      endJump(jump, transcript, 'scroll');
       return;
     }
     jump.asked += 1;
@@ -200,7 +296,7 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
   };
 
   const onFrame = async () => {
-    if (failed) {
+    if (failed()) {
       return;
     }
     try {
@@ -209,22 +305,52 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
         pending = undefined;
         return;
       }
-      const messages = context.data.session.message.list(route.sessionID) as PromptMessage[];
-      const transcript = transcriptOf(root(), messages);
+      // A jump or a pin belongs to the session it was made in.
+      if (pending && pending.sessionID !== route.sessionID) {
+        pending = undefined;
+      }
+      if (pinned && pinned.sessionID !== route.sessionID) {
+        pinned = undefined;
+      }
+      const rail = data(route.sessionID);
+      const settling = pending !== undefined || (pinned !== undefined && pinned.grace > 0);
+      if (
+        !settling &&
+        last &&
+        !last.scroll.isDestroyed &&
+        last.key === keyOf(route.sessionID, rail, last.scroll)
+      ) {
+        return;
+      }
+      const transcript = transcriptOf(root(), rail.messages);
       if (!transcript) {
+        last = undefined;
         return;
       }
       if (pending) {
-        followJump(pending, transcript, messages);
+        followJump(pending, transcript, rail);
       }
-      const next = readingOf(transcript, messages, promptsOf(messages));
+      let next = readingOf(transcript, rail.messages, rail.prompts);
+      if (pinned && !pending) {
+        // The view settles over a few frames after the jump; from then on any scroll unpins.
+        if (pinned.grace > 0) {
+          pinned.grace -= 1;
+          pinned.top = transcript.scroll.scrollTop;
+        } else if (transcript.scroll.scrollTop !== pinned.top) {
+          pinned = undefined;
+        }
+        next = pinned?.id ?? next;
+      }
+      last = { key: keyOf(route.sessionID, rail, transcript.scroll), scroll: transcript.scroll };
       if (next !== reading()) {
         setReading(next);
       }
     } catch (error) {
       // The render tree is not public API: when a host update changes it, stop instead of
       // failing on every frame.
-      failed = true;
+      setFailed(true);
+      // Nothing is followed any more: no prompt is marked, rather than a stale one.
+      setReading(undefined);
       context.ui.toast.show({
         message: `The prompt rail stopped following the transcript: ${
           error instanceof Error ? error.message : String(error)
@@ -236,9 +362,25 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
   context.renderer.setFrameCallback(onFrame);
 
   const rail: Rail = {
+    data,
     reading,
+    stopped: failed,
     jump: (id) => {
-      pending = { id, steps: 0, mark: '', still: 0, asked: 0, askedAt: '', sticky: undefined };
+      const route = context.ui.router.current();
+      // Stopped following the transcript: nothing would carry a jump out.
+      if (failed() || route.type !== 'session') {
+        return;
+      }
+      pinned = undefined;
+      pending = {
+        id,
+        sessionID: route.sessionID,
+        steps: 0,
+        mark: '',
+        still: 0,
+        asked: 0,
+        askedAt: '',
+      };
       context.renderer.requestRender();
     },
   };
@@ -259,5 +401,6 @@ export function registerPromptsSidebar(context: Plugin.Context): () => void {
   return () => {
     context.renderer.removeFrameCallback(onFrame);
     unregister();
+    disposeData();
   };
 }

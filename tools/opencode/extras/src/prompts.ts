@@ -38,8 +38,65 @@ export interface Scroll extends Node {
   scrollChildIntoView?(child: Node, options?: { align?: 'start' | 'end' | 'nearest' }): void;
 }
 
+/**
+ * Messages oldest first. OpenCode hands a session's messages over newest first, a page at a time;
+ * their IDs grow with time, so sorting by ID puts them in the order they were sent.
+ */
+export const chronological = <T extends { id: string }>(messages: readonly T[]): T[] =>
+  [...messages].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
 /** Whitespace runs as one space, the ends trimmed. */
 export const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * The messages the transcript shows, oldest first, as OpenCode's transcript has them: a revert
+ * (`/undo`) hides the messages from the one it went back to on, and a prompt queued for the end of
+ * the running turn is listed with the queue, not in the transcript.
+ */
+export const shownMessages = <T extends { id: string }>(
+  messages: readonly T[],
+  revertID: string | undefined,
+  pending: readonly PendingItem[] = [],
+): T[] => {
+  const queued = new Set(queuedIDs(pending));
+  return chronological(messages).filter(
+    (m) => (revertID === undefined || m.id < revertID) && !queued.has(m.id),
+  );
+};
+
+/** The IDs of the prompts queued for the end of the running turn. */
+const queuedIDs = (pending: readonly PendingItem[]) =>
+  pending.filter((i) => i.type === 'user' && i.delivery === 'queue').map((i) => i.id);
+
+/** A prompt sent while a turn runs, waiting for it: `queue` waits for the turn's end. */
+export interface Queued {
+  id: string;
+  text: string;
+  delivery: string;
+}
+
+/** The fields of a session's pending item this reads. */
+export interface PendingItem {
+  id: string;
+  type: string;
+  delivery?: string;
+  payload?: { text?: string };
+}
+
+/**
+ * The prompts waiting for the running turn, oldest first: every one queued for its end, and the
+ * ones steering it that the transcript does not show yet.
+ */
+export const queuedOf = (pending: readonly PendingItem[], sent: readonly Prompt[]): Queued[] => {
+  const ids = new Set(sent.map((p) => p.id));
+  return chronological(pending).flatMap((item) => {
+    const text = item.type === 'user' ? clean(item.payload?.text ?? '') : '';
+    const delivery = item.delivery ?? 'queue';
+    return text && (delivery === 'queue' || !ids.has(item.id))
+      ? [{ id: item.id, text, delivery }]
+      : [];
+  });
+};
 
 /** The user's prompts with text, in the order they were sent. */
 export const promptsOf = (messages: readonly PromptMessage[]): Prompt[] =>
@@ -142,10 +199,41 @@ const contains = (ancestor: Node, node: Node) => {
 };
 
 /**
- * The prompt being read: the one whose turn holds the topmost row in view, or the first prompt
- * when the rows in view come before any.
+ * The prompt being read: the latest one whose own row has come into the top half of the view, or
+ * anywhere into it once the view is at the bottom, since that is where the reader's eye goes.
+ * Without one, the prompt whose turn holds the topmost row in view.
  */
 export function readingOf(
+  transcript: Transcript,
+  messages: readonly PromptMessage[],
+  prompts: readonly Prompt[],
+): string | undefined {
+  const base = turnAtTop(transcript, messages, prompts);
+  if (base === undefined) {
+    return undefined;
+  }
+  const { scroll } = transcript;
+  const { viewport } = scroll;
+  const atBottom =
+    scroll.scrollHeight !== undefined &&
+    scroll.scrollTop >= scroll.scrollHeight - viewport.height - 1;
+  const reach = viewport.y + (atBottom ? viewport.height : Math.ceil(viewport.height / 2));
+  const promptIDs = new Set(prompts.map((p) => p.id));
+  let latest: Node | undefined;
+  for (const { node, owner } of transcript.rows) {
+    const ownRow = node.id === owner && promptIDs.has(owner);
+    if (ownRow && node.y >= viewport.y && node.y < reach && (!latest || node.y > latest.y)) {
+      latest = node;
+    }
+  }
+  return latest?.id ?? base;
+}
+
+/**
+ * The prompt whose turn holds the topmost row in view, or the first prompt when the rows in view
+ * come before any.
+ */
+function turnAtTop(
   transcript: Transcript,
   messages: readonly PromptMessage[],
   prompts: readonly Prompt[],

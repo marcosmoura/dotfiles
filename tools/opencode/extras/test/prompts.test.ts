@@ -4,7 +4,10 @@ import { BoxRenderable, ScrollBoxRenderable, TextRenderable } from '@opentui/cor
 import { createTestRenderer, type TestRendererSetup } from '@opentui/core/testing';
 
 import {
+  chronological,
   clean,
+  queuedOf,
+  shownMessages,
   promptsOf,
   directionOf,
   isAtTop,
@@ -44,6 +47,57 @@ describe('prompts', () => {
     ]);
   });
 
+  test('chronological puts messages in the order they were sent, by their IDs', () => {
+    // As OpenCode hands them over: newest first.
+    const newestFirst = [
+      { id: 'msg_26adb92cc001', type: 'user', text: 'approved' },
+      { id: 'msg_26adaf51b001', type: 'user', text: '1 - ok' },
+      { id: 'msg_26ad11111001', type: 'user', text: 'work on it' },
+    ];
+    expect(promptsOf(chronological(newestFirst)).map((p) => p.text)).toEqual([
+      'work on it',
+      '1 - ok',
+      'approved',
+    ]);
+    // A copy: the host's list is left as it was.
+    expect(newestFirst[0]!.text).toBe('approved');
+  });
+
+  test('shownMessages leaves out what an undo went back over and what is queued', () => {
+    const messages = [
+      { id: 'm3', type: 'user' },
+      { id: 'm1', type: 'user' },
+      { id: 'm2', type: 'assistant' },
+      { id: 'm4', type: 'user' },
+    ];
+    expect(shownMessages(messages, undefined).map((m) => m.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
+    expect(shownMessages(messages, 'm3').map((m) => m.id)).toEqual(['m1', 'm2']);
+    const pending = [
+      { id: 'm4', type: 'user', delivery: 'queue' },
+      { id: 'm3', type: 'user', delivery: 'steer' },
+    ];
+    expect(shownMessages(messages, undefined, pending).map((m) => m.id)).toEqual([
+      'm1',
+      'm2',
+      'm3',
+    ]);
+  });
+
+  test('queuedOf lists every queued prompt and the steering ones not sent yet', () => {
+    const sent = [{ id: 'm1', text: 'sent' }];
+    const pending = [
+      { id: 'm5', type: 'user', delivery: 'queue', payload: { text: ' later\n on ' } },
+      { id: 'm1', type: 'user', delivery: 'steer', payload: { text: 'sent' } },
+      { id: 'm4', type: 'user', delivery: 'steer', payload: { text: 'steer' } },
+      { id: 'm6', type: 'user', delivery: 'queue', payload: { text: '  ' } },
+      { id: 'm2', type: 'compaction' },
+    ];
+    expect(queuedOf(pending, sent)).toEqual([
+      { id: 'm4', text: 'steer', delivery: 'steer' },
+      { id: 'm5', text: 'later on', delivery: 'queue' },
+    ]);
+  });
+
   test('windowOf keeps the row near the middle and inside the list', () => {
     expect(windowOf(20, 10, 8)).toEqual([6, 14]);
     expect(windowOf(20, 0, 8)).toEqual([0, 8]);
@@ -57,11 +111,14 @@ describe('prompts', () => {
  * A transcript laid out as OpenCode 2.5.0 draws one: rows of 4 lines in a scroll box 6 lines high,
  * the first row of a message with the message's ID, the others `session-part:<message>:<part>`.
  */
-async function transcript(ids = ['u1', 'a1', 'session-part:a1:p2', 'u3', 'a3', 'u4', 'a4']) {
-  const setup = await createTestRenderer({ width: 30, height: 8 });
+async function transcript(
+  ids = ['u1', 'a1', 'session-part:a1:p2', 'u3', 'a3', 'u4', 'a4'],
+  view = 6,
+) {
+  const setup = await createTestRenderer({ width: 30, height: view + 2 });
   mounted.push(setup);
   const ctx = setup.renderer;
-  const scroll = new ScrollBoxRenderable(ctx, { height: 6 });
+  const scroll = new ScrollBoxRenderable(ctx, { height: view });
   for (const id of ids) {
     const row = new BoxRenderable(ctx, { ...(id ? { id } : {}), height: 4, flexShrink: 0 });
     row.add(new TextRenderable(ctx, { content: id }));
@@ -99,6 +156,32 @@ describe('transcriptOf and readingOf', () => {
     scroll.scrollTo(17);
     await setup.renderOnce();
     expect(readingOf(read(), MESSAGES, prompts)).toBe('u3');
+  });
+
+  test('a prompt whose row has come into the top half is read, though the turn before holds the top', async () => {
+    const { scroll, setup, read } = await transcript();
+    const prompts = promptsOf(MESSAGES);
+    // u3's row starts 3 lines into the 6-line view: not yet in its top half.
+    scroll.scrollTo(9);
+    await setup.renderOnce();
+    expect(readingOf(read(), MESSAGES, prompts)).toBe('u1');
+    // 2 lines in: it is.
+    scroll.scrollTo(10);
+    await setup.renderOnce();
+    expect(readingOf(read(), MESSAGES, prompts)).toBe('u3');
+  });
+
+  test('at the bottom, the latest prompt in view is read wherever it is in it', async () => {
+    // A 10-line view whose last 4 lines are u4's row: below the top half.
+    const { scroll, setup, read } = await transcript(['u1', 'a1', 'u3', 'a3', 'u4'], 10);
+    const prompts = promptsOf(MESSAGES);
+    scroll.scrollTo(8);
+    await setup.renderOnce();
+    expect(readingOf(read(), MESSAGES, prompts)).toBe('u3');
+    scroll.scrollTo(10);
+    await setup.renderOnce();
+    expect(scroll.scrollTop).toBe(10);
+    expect(readingOf(read(), MESSAGES, prompts)).toBe('u4');
   });
 
   test('a row without an id belongs to the message of the row with one before it', async () => {
