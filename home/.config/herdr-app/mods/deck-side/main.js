@@ -4,6 +4,7 @@ import {
   checking,
   layout,
   layoutOptions,
+  nextCommand,
   openOverlay,
   panes,
   props,
@@ -50,6 +51,23 @@ function syncSplitPadding(root) {
   }
 }
 
+// Agents started by keys.json's `deck-side.<name>` commands, in the shown space's root folder.
+const AGENT_KEYS = new Map([
+  ['claude', ['claude']],
+  ['opencode', ['opencode']],
+  ['antigravity', ['agy']],
+]);
+
+function startAgent(name) {
+  const argv = AGENT_KEYS.get(name);
+  const space = spaces().find((s) => s.active);
+  if (!argv || !space) {
+    return;
+  }
+  // An empty folder means the machine's home; leave it to Herdr's default then.
+  run('tab.new', { space: space.id, folder: space.folder || undefined, argv });
+}
+
 export default class DeckSide extends View {
   init(_props, cx) {
     const options = props();
@@ -58,6 +76,21 @@ export default class DeckSide extends View {
       return;
     }
     this.part = options?.part ?? 'spaces';
+    // Only the top row's copy listens for key commands. Using `cx` each round lets a hot
+    // reload end the old loop; a failing command must not end it.
+    if (this.part === 'top' && !checking()) {
+      cx.spawn(async (cx) => {
+        for (;;) {
+          const name = await nextCommand();
+          try {
+            startAgent(name);
+          } catch (e) {
+            console.log(`deck-side: ${name} failed: ${e}`);
+          }
+          cx.notify();
+        }
+      });
+    }
     const persist = !checking();
     if (this.part === 'spaces') {
       this.spaces = new SpaceList(cx, persist);

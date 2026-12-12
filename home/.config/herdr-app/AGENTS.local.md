@@ -68,8 +68,16 @@
     mod files are formatted by the dotfiles repo's oxfmt/oxlint (single quotes, braces).
   - Lost with the tab bar: the restore button when the sidebar is fully hidden (use cmd-b),
     and sheet-tabs' per-space memory of which panel was open.
+- Agent keys (keys.json `global`): cmd-shift-o OpenCode, cmd-shift-c Claude Code, cmd-shift-a
+  Antigravity CLI (`agy`). They are mod commands (`deck-side.opencode|claude|antigravity`):
+  deck-side's `top` copy reads them with `nextCommand()` (main.js `AGENT_KEYS`) and runs
+  `tab.new` with the shown space's root `folder`, since a key binding cannot name that folder
+  and plain `tab.new` uses the focused terminal's folder. Mod commands reach shown copies only,
+  so they do nothing while the sidebar is fully hidden (Sidebar button "Hide"; the current
+  "rail" setting keeps the top row shown). Editing keys.json made it ours: new
+  default shortcuts from Herdr updates must be added by hand.
 - This folder lives in the dotfiles repo (`home/.config/herdr-app`). `.gitignore` there tracks
-  only: this file, settings.json, layouts/mocha.json, themes/catppuccin-mocha.json,
+  only: this file, settings.json, keys.json, layouts/mocha.json, themes/catppuccin-mocha.json,
   mods/deck-side and mods/deck-new-menu (minus their app-written gpui-kit.d.ts and
   jsconfig.json). Everything else is Herdr's (rewritten on start) or its state and caches.
   A new personal layout, theme or mod needs a `!` entry there.

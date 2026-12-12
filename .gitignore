@@ -33,6 +33,7 @@ home/.config/zed/prompts/
 home/.config/herdr-app/*
 !home/.config/herdr-app/AGENTS.local.md
 !home/.config/herdr-app/settings.json
+!home/.config/herdr-app/keys.json
 !home/.config/herdr-app/layouts/
 home/.config/herdr-app/layouts/*
 !home/.config/herdr-app/layouts/mocha.json
