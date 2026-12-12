@@ -1,13 +1,13 @@
 {
-  "model": "claude-agent/sonnet",
+  "model": "claude-agent/opus#high",
 
   "agents": {
     "title": { "model": "claude-agent/haiku#low" },
-    "build": { "model": "claude-agent/sonnet#medium" },
+    "build": { "model": "claude-agent/opus#medium" },
     "compaction": { "model": "claude-agent/opus#high" },
     "plan": { "model": "claude-agent/opus#medium" },
     "explore": { "model": "claude-agent/haiku#low" },
-    "general": { "model": "claude-agent/sonnet#medium" },
+    "general": { "model": "claude-agent/opus#medium" },
   },
 
   // Hidden and renamed models.
@@ -159,6 +159,7 @@
     "~/Projects/dotfiles/tools/opencode/agy",
     "@cortexkit/opencode-magic-context",
     "~/Projects/dotfiles/tools/opencode/extras",
+    "@dukelog/opencode-watchdog@latest",
   ],
 
   "lsp": true,
