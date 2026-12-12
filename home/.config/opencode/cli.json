@@ -52,5 +52,6 @@
   "leader": {
     "timeout": 2500
   },
-  "highlights": true
+  "highlights": true,
+  "plugins": ["*", "-opencode.sidebar.context"]
 }
