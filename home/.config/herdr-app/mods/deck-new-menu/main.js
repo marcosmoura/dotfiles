@@ -88,6 +88,24 @@ function formatShortcut(keys, mac) {
     .join(', ');
 }
 
+// Where a new tab in `space` starts: the focused terminal's folder when it is in that space,
+// else its shown tab's, else its first terminal's, else where the space was made. Herdr's own
+// default (the focused terminal's) falls back to home when a click in the sidebar left no
+// terminal focused.
+function whereIn(space) {
+  if (!space) {
+    return undefined;
+  }
+  const tabs = new Set((space.tabs ?? []).map((c) => c.id));
+  const mine = panes().filter((p) => tabs.has(p.tab) && p.cwd);
+  const shown = space.tabs?.find((c) => c.active)?.id;
+  return (
+    (mine.find((p) => p.focused) ?? mine.find((p) => p.tab === shown) ?? mine[0])?.cwd ??
+    space.folder ??
+    undefined
+  );
+}
+
 // The space a right-click on its row opened this for, else the shown one.
 function target() {
   const id = props()?.space;
@@ -141,9 +159,8 @@ export default class NewMenu extends View {
   render() {
     const t = theme();
     const space = target();
-    // Opened for another space: its own folder, not the focused terminal's.
-    const folder = props()?.space ? undefined : panes().find((p) => p.focused)?.cwd;
-    const startAgent = (agent) => run('tab.new', { space: space?.id, argv: agent.run });
+    const folder = whereIn(space);
+    const startAgent = (agent) => run('tab.new', { space: space?.id, folder, argv: agent.run });
     const installed = this.agents.filter((a) => a.installed);
     const choices = this.failed
       ? installed
@@ -173,7 +190,7 @@ export default class NewMenu extends View {
           'terminal',
           svg('icons/shell.svg').size(14),
           'Terminal',
-          () => run('tab.new', { space: space?.id }),
+          () => run('tab.new', { space: space?.id, folder }),
           shortcut('tab.new'),
         ),
       )

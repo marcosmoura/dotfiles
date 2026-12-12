@@ -212,7 +212,16 @@ export default class DeckSide extends View {
           .text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .cursor_pointer()
-          .on_click(() => openOverlay({ mod: 'new-menu', kind: 'popup', width: 250, height: 512 }))
+          // The new menu for the shown space, starting in its folder (see deck-new-menu).
+          .on_click(() =>
+            openOverlay({
+              mod: 'deck-new-menu',
+              kind: 'popup',
+              width: 250,
+              height: 512,
+              props: { space: spaces().find((sp) => sp.active)?.id },
+            }),
+          )
           .child(icon('plus', 14))
           .child('New'),
       )

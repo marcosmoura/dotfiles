@@ -43,17 +43,22 @@
     block (heading and tabs); only the heading starts a drag. `panes()` is read once per
     render in `grouped()` and passed down.
   - main.js (class `DeckSide`): top row is only the fold toggle (the person removed
-    "+ New space"; new spaces come from the "+ New" / right-click menu, cmd-n, or the rail's
-    - when folded); no search field or "Spaces" heading. Footer: "+ New" (the `new-menu`
-      popup), then Files/Changes panel toggles, the machine switcher and Settings. Folded to a
-      rail under macOS window buttons, the expand button is in the rail's footer (the top row
-      is under the buttons). Sidebar text is 15px.
+    "+ New space"; new spaces come from the "+ New" or right-click menu, cmd-n, or the
+    rail's plus button when folded); no search field or "Spaces" heading. Footer: "+ New"
+    (`deck-new-menu` for the shown space, so new tabs start in its folder), then the
+    Files/Changes panel toggles, the machine switcher and Settings. Folded to a rail under
+    macOS window buttons, the expand button is in the rail's footer (the top row is under
+    the buttons). Sidebar text is 15px.
   - Right-click on a space opens `mods/deck-new-menu` (a `mod.clone` of `new-menu`) for that
     space: Terminal, the agents, New space, New/Open worktree. The clone takes
-    `props.space` and acts on that space instead of the shown one (worktree dialogs then get
-    no `folder`, so they use the space's first terminal, the same place `folder` would be);
-    its New space goes on that space's machine. Rename/Close of a space are only
-    on keys now (shift-F2 renames; `space.close` has no default key).
+    `props.space` and acts on that space instead of the shown one; its New space goes on
+    that space's machine. Its `whereIn(space)` passes an explicit `folder` to `tab.new`
+    (Terminal and agents) and to the worktree dialogs: the focused terminal's folder if it
+    is in that space, else the space's shown tab's, else its first terminal's, else
+    `space.folder`. Without it Herdr uses the focused terminal's folder, and after a click
+    in the sidebar no terminal is focused, so new tabs opened in home (the person hit this).
+    Rename/Close of a space are only on keys now (shift-F2 renames; `space.close` has no
+    default key).
   - menus.js: right-click on a tab shows deck's tab menu (deck crates/deck-tui/src/context.rs):
     Rename / Close, numbered on the right; 1-9 pick, j/k or arrows move, Enter, Esc/q close.
     No icons. It is the mod's own (`menu: "tab"`), not the shipped `menu` mod. The terminal
