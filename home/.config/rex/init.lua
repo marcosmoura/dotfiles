@@ -1,0 +1,4 @@
+-- Migrated from ~/.config/ghostty/config
+--
+-- keybind = alt+ArrowLeft=unbind / alt+ArrowRight=unbind need no line:
+-- Rex binds nothing to alt+left or alt+right, so they already reach the terminal.
